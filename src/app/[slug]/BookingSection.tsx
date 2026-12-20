@@ -1,7 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { validateImageFiles, MAX_IMAGES } from "@/lib/image-utils";
+import type { PortfolioItem } from "@/lib/mock-artists";
+import { pieceDisplayTitle, pieceSubtitle } from "@/lib/piece-caption";
 import { UpcomingDates, localDateKey, upcomingDateKeys } from "./UpcomingDates";
 
 interface AvailableSlot {
@@ -86,7 +89,25 @@ function AvailabilityCalendar({
   );
 }
 
-export function BookingSection({ availableDates, artistName = "Miguel", location = "Austin, TX", slug = "miguel" }: { availableDates?: string[]; artistName?: string; location?: string; slug?: string }) {
+export function BookingSection({
+  availableDates,
+  artistName = "Miguel",
+  location = "Austin, TX",
+  slug = "miguel",
+  pinnedReference = null,
+  onClearPinned,
+  preferredBudget,
+  hideAvailability = false,
+}: {
+  availableDates?: string[];
+  artistName?: string;
+  location?: string;
+  slug?: string;
+  pinnedReference?: PortfolioItem | null;
+  onClearPinned?: () => void;
+  preferredBudget?: string;
+  hideAvailability?: boolean;
+}) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [availabilityError, setAvailabilityError] = useState(false);
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
@@ -99,7 +120,7 @@ export function BookingSection({ availableDates, artistName = "Miguel", location
     email: "",
     phone: "",
     idea: "",
-    budget: "",
+    budget: preferredBudget ?? "",
     message: "",
   });
   const [submitting, setSubmitting] = useState(false);
@@ -133,6 +154,12 @@ export function BookingSection({ availableDates, artistName = "Miguel", location
   }, [availableDates, slug]);
 
   useEffect(() => { fetchSlots() }, [fetchSlots]);
+
+  useEffect(() => {
+    if (preferredBudget) {
+      setForm((prev) => ({ ...prev, budget: preferredBudget }));
+    }
+  }, [preferredBudget]);
 
   function handleRequestDate(date: string) {
     setSelectedDate(date);
@@ -190,11 +217,16 @@ export function BookingSection({ availableDates, artistName = "Miguel", location
           data: await fileToBase64(file),
         }))
       );
+      const pinnedNote = pinnedReference
+        ? `[Pinned portfolio reference: ${pieceDisplayTitle(pinnedReference) || pinnedReference.id} — ${pinnedReference.imageUrl}]`
+        : "";
+      const message = [pinnedNote, form.message.trim()].filter(Boolean).join("\n\n");
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          message,
           artistSlug: slug,
           preferredDate: selectedDate,
           images: imagePayloads,
@@ -224,47 +256,86 @@ export function BookingSection({ availableDates, artistName = "Miguel", location
   const lastMonth = lastDate ? new Date(lastDate + "T12:00:00") : now;
   const maxOffset = Math.max(2, (lastMonth.getFullYear() - now.getFullYear()) * 12 + lastMonth.getMonth() - now.getMonth());
 
+  const pinnedTitle = pinnedReference ? pieceDisplayTitle(pinnedReference) : null;
+  const pinnedSub = pinnedReference ? pieceSubtitle(pinnedReference) : null;
+
   return (
     <div>
-      <section id="availability" className="border-t border-white/10 px-5 py-14 sm:px-8 md:py-20">
-        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-          <div>
-            <h2 className="artist-heading mb-3 text-4xl md:text-5xl">Open dates</h2>
-            <p className="mb-8 text-sm text-muted">{location && `${location} · `}Choose a preferred date or send a consultation request.</p>
-            {!slotsLoaded ? <p role="status" className="text-muted">Loading availability…</p> :
-              availabilityError ? <p role="status" className="text-muted">Availability could not be loaded. You can still request a consultation.</p> :
-              upcoming.length ? <UpcomingDates dates={upcoming} selectedDate={selectedDate} onSelect={handleRequestDate}/> :
-              <p className="text-muted">No dates currently open. You can still request a consultation with your preferred date.</p>}
-            {selectedDate && <p className="mt-4 text-sm text-gold" role="status">Preferred date: {selectedDate}</p>}
-            <a href="#book" className="artist-secondary mt-5">Request a consultation ↗</a>
-          </div>
-          {slotsLoaded && !availabilityError && upcoming.length > 0 && (
-            <div className="rounded-md border border-white/15 bg-[#161616] p-4 sm:p-6">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <button type="button" aria-label="Previous month" disabled={monthOffset === 0} onClick={() => setMonthOffset(n => Math.max(0,n-1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">‹</button>
-                <p className="text-sm font-medium">Browse calendar</p>
-                <button type="button" aria-label="Next month" disabled={monthOffset >= maxOffset} onClick={() => setMonthOffset(n => Math.min(maxOffset,n+1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">›</button>
-              </div>
-              <AvailabilityCalendar year={month.getFullYear()} month={month.getMonth()} availableDates={availableDatesSet} selectedDate={selectedDate} onSelect={handleRequestDate}/>
-              <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
-                <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-[#26382D] ring-1 ring-[#8DA794]"/> Available</span>
-                <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-gold"/> Selected</span>
-              </div>
+      {!hideAvailability && (
+        <section id="availability" className="border-t border-white/10 px-5 py-14 sm:px-8 md:py-20">
+          <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+            <div>
+              <h2 className="artist-heading mb-3 text-4xl md:text-5xl">Open dates</h2>
+              <p className="mb-8 text-sm text-muted">{location && `${location} · `}Choose a preferred date or send a consultation request.</p>
+              {!slotsLoaded ? <p role="status" className="text-muted">Loading availability…</p> :
+                availabilityError ? <p role="status" className="text-muted">Availability could not be loaded. You can still request a consultation.</p> :
+                upcoming.length ? <UpcomingDates dates={upcoming} selectedDate={selectedDate} onSelect={handleRequestDate}/> :
+                <p className="text-muted">No dates currently open. You can still request a consultation with your preferred date.</p>}
+              {selectedDate && <p className="mt-4 text-sm text-gold" role="status">Preferred date: {selectedDate}</p>}
+              <a href="#book" className="artist-secondary mt-5">Request a consultation ↗</a>
             </div>
-          )}
-        </div>
-      </section>
+            {slotsLoaded && !availabilityError && upcoming.length > 0 && (
+              <div className="rounded-md border border-white/15 bg-[#161616] p-4 sm:p-6">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <button type="button" aria-label="Previous month" disabled={monthOffset === 0} onClick={() => setMonthOffset(n => Math.max(0,n-1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">‹</button>
+                  <p className="text-sm font-medium">Browse calendar</p>
+                  <button type="button" aria-label="Next month" disabled={monthOffset >= maxOffset} onClick={() => setMonthOffset(n => Math.min(maxOffset,n+1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">›</button>
+                </div>
+                <AvailabilityCalendar year={month.getFullYear()} month={month.getMonth()} availableDates={availableDatesSet} selectedDate={selectedDate} onSelect={handleRequestDate}/>
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
+                  <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-[#26382D] ring-1 ring-[#8DA794]"/> Available</span>
+                  <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-gold"/> Selected</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Booking Form */}
-      <section id="book" ref={formRef} className="border-t border-white/10 py-14 px-5 sm:px-8 md:py-20 bg-[#151412]">
+      <section id="book" ref={formRef} className="border-t border-white/10 py-10 sm:py-14 bg-elevated/40">
         <div className="max-w-2xl mx-auto">
           <div>
             <p className="text-xs tracking-[0.2em] uppercase text-muted mb-3">Get in touch</p>
             <h2 className="artist-heading text-4xl md:text-5xl text-cream mb-3">Book a free consultation</h2>
-            <p className="text-muted text-sm mb-10">
+            <p className="text-muted text-sm mb-6">
               Tell me about your idea. I&apos;ll get back to you within 24 hours.
             </p>
           </div>
+
+          {pinnedReference && (
+            <div
+              data-testid="pinned-reference"
+              className="mb-6 flex items-center gap-3 rounded-xl border border-champagne/40 bg-canvas p-3"
+            >
+              <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-[#101012]">
+                <Image
+                  src={pinnedReference.imageUrl}
+                  alt={pinnedTitle || "Pinned portfolio reference"}
+                  fill
+                  sizes="56px"
+                  className="object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-champagne">
+                  Pinned reference
+                </p>
+                {pinnedTitle && <p className="truncate text-sm font-semibold text-bone">{pinnedTitle}</p>}
+                {pinnedSub && <p className="truncate text-xs text-stone">{pinnedSub}</p>}
+              </div>
+              {onClearPinned && (
+                <button
+                  type="button"
+                  onClick={onClearPinned}
+                  aria-label="Clear pinned reference"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-bone/15 text-lg text-stone"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
 
           <div>
           {submitState === "success" ? (
