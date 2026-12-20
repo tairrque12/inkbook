@@ -253,17 +253,17 @@ export default function LandingPage() {
               page so clients can request consultations, see your work, and book
               — without the back-and-forth.
             </p>
-            <div className="hero-line-4 flex flex-wrap items-center gap-3">
+            <div className="hero-line-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
               <Link
                 href="/signup"
-                className="inline-flex items-center justify-center gap-2 h-12 px-6 bg-champagne text-canvas text-xs tracking-widest uppercase font-semibold hover:bg-champagne-hover transition-colors rounded-sm"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-12 px-6 bg-champagne text-canvas text-xs tracking-widest uppercase font-semibold hover:bg-champagne-hover transition-colors rounded-sm"
               >
                 Get Your Artist Page
                 <ArrowIcon className="w-3.5 h-3.5" />
               </Link>
               <Link
                 href="/miguel"
-                className="inline-flex items-center justify-center gap-2 h-12 px-6 border border-champagne/40 text-bone text-xs tracking-widest uppercase hover:border-champagne hover:text-champagne transition-colors rounded-sm"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 h-12 px-6 border border-champagne/40 text-bone text-xs tracking-widest uppercase hover:border-champagne hover:text-champagne transition-colors rounded-sm"
               >
                 See Miguel&apos;s Page
               </Link>

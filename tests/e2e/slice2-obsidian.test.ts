@@ -75,9 +75,16 @@ test.describe("Slice 2 — Obsidian Gallery homepage & directory", () => {
     await expect(
       page.getByRole("navigation").getByRole("link", { name: /^sign in$/i })
     ).toHaveAttribute("href", "/login");
-    await expect(
-      page.getByRole("link", { name: /get your artist page/i }).first()
-    ).toBeVisible();
+    const primaryCta = page.getByRole("link", { name: /get your artist page/i }).first();
+    await expect(primaryCta).toBeVisible();
+    const primaryBox = await primaryCta.boundingBox();
+    const secondaryCta = page.getByRole("link", { name: /see miguel/i }).first();
+    const secondaryBox = await secondaryCta.boundingBox();
+    expect(primaryBox, "primary CTA box").toBeTruthy();
+    expect(secondaryBox, "secondary CTA box").toBeTruthy();
+    // Full-bleed mobile CTA stack (leave ~40px for page gutters at 390)
+    expect(primaryBox!.width).toBeGreaterThan(320);
+    expect(secondaryBox!.width).toBeGreaterThan(320);
 
     // Real portfolio art near the fold
     const heroImg = page.locator('img[alt="Miguel tattoo portfolio hero"]');
