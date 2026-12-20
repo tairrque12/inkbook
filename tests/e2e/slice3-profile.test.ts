@@ -83,11 +83,9 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
 
     await page.getByRole("button", { name: /Book a piece like this/i }).click();
     await expect(page.getByRole("dialog", { name: "Piece details" })).not.toBeVisible();
-    await expect(page.getByTestId("pinned-reference")).toBeVisible();
-    await expect(page.getByRole("tab", { name: /Calendar & Pricing/i })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
+    await expect(page.getByTestId("booking-drawer")).toBeVisible();
+    await expect(page.getByTestId("pinned-reference-pill")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
 
     const hydrationNoise = consoleErrors.filter(
       (t) =>
@@ -186,37 +184,71 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     const openDay = page.getByRole("button", { name: /2026-12-22/i });
     await expect(openDay).toBeVisible();
     await openDay.click();
-    await expect(page.getByLabel("Preferred Date")).toHaveValue("2026-12-22");
+    await expect(page.getByText(/SELECTED DATE/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Request this date/i })).toBeVisible();
   });
 
   test("submitting a pinned piece includes the reference in /api/contact", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/availability/miguel", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          live: true,
+          slots: ["2026-12-22", "2026-12-28"].map((d, i) => ({
+            id: `s3c-${i}`,
+            startsAt: `${d}T10:00:00.000Z`,
+            endsAt: `${d}T18:00:00.000Z`,
+            slotType: "full_day",
+          })),
+        }),
+      });
+    });
     await page.route("**/api/contact", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true }),
+        body: JSON.stringify({ success: true }),
       });
     });
 
     await page.goto("/miguel");
     await page.getByTestId("portfolio-section").getByRole("button", { name: /Inspect / }).first().click();
     await page.getByRole("button", { name: /Book a piece like this/i }).click();
-    await expect(page.getByTestId("pinned-reference")).toBeVisible();
+    await expect(page.getByTestId("booking-drawer")).toBeVisible();
+    await expect(page.getByTestId("pinned-reference-pill")).toBeVisible();
 
-    await page.getByLabel("Full Name *").fill("Test Client");
-    await page.getByLabel("Email *").fill("client@example.test");
-    await page.getByLabel("Tattoo Idea *").fill("A piece like this");
+    // Step 1 → placement + continue (tier may be preselected from piece)
+    const step1 = page.getByTestId("booking-step-1");
+    await step1.getByRole("button", { name: "Forearm", exact: true }).click();
+    const fullDay = step1.getByRole("button", { name: /^Full Day/ });
+    if (await fullDay.count()) await fullDay.click();
+    await page.getByRole("button", { name: /Choose a Date/i }).click();
+
+    // Step 2 → flexible or pick date
+    await page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i }).click();
+    await page.getByRole("button", { name: /Add Idea & Photos/i }).click();
+
+    // Step 3 → brief + submit
+    const step3 = page.getByTestId("booking-step-3");
+    await step3.getByLabel(/Your Tattoo Idea/i).fill("A piece like this");
+    await step3.getByLabel(/Full Name/i).fill("Test Client");
+    await step3.getByLabel(/^Email/i).fill("client@example.test");
 
     const contactPromise = page.waitForRequest(
       (req) => req.url().includes("/api/contact") && req.method() === "POST"
     );
-    await page.getByRole("button", { name: "Send Request" }).click();
+    await page.getByRole("button", { name: /Send Consultation Request/i }).click();
     const contactReq = await contactPromise;
-    const payload = contactReq.postDataJSON() as { message?: string; artistSlug?: string };
+    const payload = contactReq.postDataJSON() as {
+      artistSlug?: string;
+      pinnedReference?: { title?: string; imageUrl?: string };
+      flexibleDates?: boolean;
+    };
     expect(payload.artistSlug).toBe("miguel");
-    expect(payload.message ?? "").toMatch(/Realism Piece|portfolio/i);
-    expect(payload.message ?? "").toMatch(/\/portfolio\//);
-    await expect(page.getByText("Request sent.")).toBeVisible();
+    expect(payload.flexibleDates).toBe(true);
+    expect(payload.pinnedReference?.imageUrl ?? "").toMatch(/\/portfolio\//);
+    await expect(page.getByText(/Request sent/i)).toBeVisible();
   });
 });

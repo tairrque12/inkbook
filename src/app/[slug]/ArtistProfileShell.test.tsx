@@ -48,15 +48,20 @@ vi.mock("./MultiMonthCalendar", () => ({
     openDates,
     onSelectDate,
     syncedLive,
+    onRequestFlexible,
   }: {
     openDates: string[];
     onSelectDate: (d: string) => void;
     syncedLive?: boolean;
+    onRequestFlexible?: () => void;
   }) => (
     <div data-testid="multi-month-calendar">
       {syncedLive && <span>Synced Live</span>}
       <button type="button" onClick={() => onSelectDate(openDates[0])}>
         Pick {openDates[0]}
+      </button>
+      <button type="button" onClick={() => onRequestFlexible?.()}>
+        Request flexible →
       </button>
       <div data-testid="calendar-grid">Browse calendar</div>
     </div>
@@ -64,39 +69,59 @@ vi.mock("./MultiMonthCalendar", () => ({
 }));
 
 vi.mock("./PricingDeposits", () => ({
-  PricingDeposits: ({ artistName }: { artistName: string }) => (
+  PricingDeposits: ({
+    artistName,
+    onSelectTier,
+  }: {
+    artistName: string;
+    onSelectTier?: (tier: { label: string; price: string }) => void;
+  }) => (
     <div data-testid="pricing-deposits">
       <h2>Pricing &amp; Deposits</h2>
       <div data-testid="deposit-trust-box">No charge today — {artistName}</div>
+      <button
+        type="button"
+        onClick={() =>
+          onSelectTier?.({ label: "Full Day", price: "$800–$1,000" })
+        }
+      >
+        Select Full Day
+      </button>
     </div>
   ),
 }));
 
-vi.mock("./BookingSection", () => ({
-  BookingSection: ({
+vi.mock("./BookingDrawer", () => ({
+  BookingDrawer: ({
+    open,
+    initialStep,
+    initialFlexible,
     pinnedReference,
-    preferredDate,
-    hideAvailability,
+    selectedDate,
   }: {
+    open: boolean;
+    initialStep?: number;
+    initialFlexible?: boolean;
     pinnedReference?: { title?: string } | null;
-    preferredDate?: string | null;
-    hideAvailability?: boolean;
-  }) => (
-    <section id="book" data-testid="booking-section">
-      {hideAvailability && <span data-testid="availability-hidden">calendar hosted above</span>}
-      {preferredDate && (
-        <label>
-          Preferred Date
-          <input aria-label="Preferred Date" readOnly value={preferredDate} />
-        </label>
-      )}
-      {pinnedReference ? (
-        <div data-testid="pinned-ref">Pinned: {pinnedReference.title}</div>
-      ) : (
-        <div>Booking form</div>
-      )}
-    </section>
-  ),
+    selectedDate?: string | null;
+  }) =>
+    open ? (
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-testid="booking-drawer"
+        aria-label={`Booking step ${initialStep ?? 1}`}
+      >
+        <span data-testid="drawer-step">{initialStep ?? 1}</span>
+        {initialFlexible && <span data-testid="drawer-flexible">flexible</span>}
+        {selectedDate && <span data-testid="drawer-date">{selectedDate}</span>}
+        {pinnedReference ? (
+          <div data-testid="pinned-ref">Pinned: {pinnedReference.title}</div>
+        ) : (
+          <div>Drawer open</div>
+        )}
+      </div>
+    ) : null,
 }));
 
 vi.mock("./UpcomingDates", () => ({
@@ -137,7 +162,14 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByText("Tue, Dec 22")).toBeVisible();
   });
 
-  it("Calendar & Pricing shows live MultiMonthCalendar, pricing, trust box, and date prefill", () => {
+  it("opens BookingDrawer from floating Book CTA", () => {
+    render(<ArtistProfileShell artist={artist} />);
+    fireEvent.click(screen.getByRole("button", { name: /Book with Miguel/i }));
+    expect(screen.getByTestId("booking-drawer")).toBeVisible();
+    expect(screen.getByTestId("drawer-step")).toHaveTextContent("1");
+  });
+
+  it("Calendar & Pricing shows live MultiMonthCalendar, pricing, trust box, and date request opens Step 2", () => {
     render(<ArtistProfileShell artist={artist} />);
     fireEvent.click(screen.getByRole("tab", { name: /Calendar & Pricing/i }));
     expect(screen.getByTestId("multi-month-calendar")).toBeVisible();
@@ -147,9 +179,21 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByTestId("profile-mini-header")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: /Pick 2026-12-22/i }));
-    expect(screen.getByLabelText("Preferred Date")).toHaveValue("2026-12-22");
     expect(screen.getByText(/SELECTED DATE/i)).toBeVisible();
     expect(screen.getByRole("button", { name: /Request this date/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Request this date/i }));
+    expect(screen.getByTestId("booking-drawer")).toBeVisible();
+    expect(screen.getByTestId("drawer-step")).toHaveTextContent("2");
+    expect(screen.getByTestId("drawer-date")).toHaveTextContent("2026-12-22");
+  });
+
+  it("Request flexible opens drawer Step 2 with flexible flag", () => {
+    render(<ArtistProfileShell artist={artist} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Calendar & Pricing/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Request flexible/i }));
+    expect(screen.getByTestId("booking-drawer")).toBeVisible();
+    expect(screen.getByTestId("drawer-step")).toHaveTextContent("2");
+    expect(screen.getByTestId("drawer-flexible")).toBeVisible();
   });
 
   it("switches tabs and opens piece sheet from work", async () => {
@@ -166,5 +210,13 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByText("1 / 1")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /close piece viewer/i }));
     expect(opener).toHaveFocus();
+  });
+
+  it("Book a piece like this opens drawer with pinned reference", () => {
+    render(<ArtistProfileShell artist={artist} />);
+    fireEvent.click(screen.getByRole("button", { name: /Inspect Portrait Study/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Book a piece like this/i }));
+    expect(screen.getByTestId("booking-drawer")).toBeVisible();
+    expect(screen.getByTestId("pinned-ref")).toHaveTextContent(/Portrait Study/);
   });
 });

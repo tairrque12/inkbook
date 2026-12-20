@@ -1,18 +1,21 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   MAX_IMAGES,
   MAX_BYTES_PER_IMAGE,
   ACCEPTED_TYPES,
   INLINE_THRESHOLD_BYTES,
+  UPLOAD_TARGET_BYTES,
   validateImageFiles,
   shouldEmbedInline,
   buildInlineImageHtml,
   buildImageAttachments,
+  compressImageForUpload,
 } from './image-utils'
 import type { ImagePayload } from './image-utils'
 
 const JPEG = 'image/jpeg'
 const PNG = 'image/png'
+const WEBP = 'image/webp'
 
 function makeFile(name: string, type: string, size: number) {
   return { name, type, size }
@@ -26,9 +29,13 @@ function makePayload(name: string, type: string, dataLength: number): ImagePaylo
 describe('constants', () => {
   it('MAX_IMAGES is 3', () => expect(MAX_IMAGES).toBe(3))
   it('MAX_BYTES_PER_IMAGE is 10MB', () => expect(MAX_BYTES_PER_IMAGE).toBe(10 * 1024 * 1024))
-  it('ACCEPTED_TYPES includes jpeg and png', () => {
+  it('ACCEPTED_TYPES includes jpeg, png, and webp', () => {
     expect(ACCEPTED_TYPES).toContain('image/jpeg')
     expect(ACCEPTED_TYPES).toContain('image/png')
+    expect(ACCEPTED_TYPES).toContain('image/webp')
+  })
+  it('UPLOAD_TARGET_BYTES is under typical serverless limits', () => {
+    expect(UPLOAD_TARGET_BYTES).toBeLessThan(4.5 * 1024 * 1024)
   })
 })
 
@@ -37,15 +44,19 @@ describe('validateImageFiles', () => {
     expect(validateImageFiles([])).toBeNull()
   })
 
-  it('returns null for a single valid JPEG under 5MB', () => {
+  it('returns null for a single valid JPEG under 10MB', () => {
     expect(validateImageFiles([makeFile('a.jpg', JPEG, 1024)])).toBeNull()
+  })
+
+  it('returns null for webp under 10MB', () => {
+    expect(validateImageFiles([makeFile('a.webp', WEBP, 1024)])).toBeNull()
   })
 
   it('returns null for 3 valid images', () => {
     const files = [
       makeFile('a.jpg', JPEG, 1024),
       makeFile('b.png', PNG, 2048),
-      makeFile('c.jpg', JPEG, 512),
+      makeFile('c.webp', WEBP, 512),
     ]
     expect(validateImageFiles(files)).toBeNull()
   })
@@ -57,18 +68,13 @@ describe('validateImageFiles', () => {
 
   it('returns error for unsupported file type', () => {
     const files = [makeFile('doc.gif', 'image/gif', 100)]
-    expect(validateImageFiles(files)).toMatch(/jpeg and png/i)
+    expect(validateImageFiles(files)).toMatch(/jpeg, png, or webp/i)
   })
 
-  it('returns error for webp', () => {
-    const files = [makeFile('img.webp', 'image/webp', 100)]
-    expect(validateImageFiles(files)).toMatch(/jpeg and png/i)
-  })
-
-  it('returns error when an image exceeds 5MB', () => {
+  it('returns error when an image exceeds 10MB', () => {
     const oversized = MAX_BYTES_PER_IMAGE + 1
     const files = [makeFile('big.jpg', JPEG, oversized)]
-    expect(validateImageFiles(files)).toMatch(/5mb/i)
+    expect(validateImageFiles(files)).toMatch(/10mb/i)
   })
 
   it('includes the offending filename in the error', () => {
@@ -163,5 +169,91 @@ describe('buildImageAttachments', () => {
     const attachments = buildImageAttachments(images)
     expect(Buffer.isBuffer(attachments[0].content)).toBe(true)
     expect(attachments[0].content.toString()).toBe(raw)
+  })
+})
+
+describe('compressImageForUpload', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('returns the original file when already under the target size', async () => {
+    const file = new File([new Uint8Array(100)], 'small.jpg', { type: JPEG })
+    await expect(compressImageForUpload(file, 1000)).resolves.toBe(file)
+  })
+
+  it('returns the original file when createImageBitmap fails', async () => {
+    const big = new File([new Uint8Array(UPLOAD_TARGET_BYTES + 10)], 'big.jpg', {
+      type: JPEG,
+    })
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('nope')))
+    await expect(compressImageForUpload(big)).resolves.toBe(big)
+  })
+
+  it('returns a smaller jpeg when canvas compression succeeds', async () => {
+    const big = new File([new Uint8Array(UPLOAD_TARGET_BYTES + 50)], 'phone.jpg', {
+      type: JPEG,
+    })
+    const close = vi.fn()
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 4000, height: 3000, close })
+    )
+    const tinyBlob = new Blob([new Uint8Array(100)], { type: JPEG })
+    const toBlob = vi.fn((cb: BlobCallback) => cb(tinyBlob))
+    const getContext = vi.fn(() => ({ drawImage: vi.fn() }))
+    const canvas = { width: 0, height: 0, getContext, toBlob }
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => canvas),
+    })
+
+    const out = await compressImageForUpload(big)
+    expect(out).not.toBe(big)
+    expect(out.type).toBe(JPEG)
+    expect(out.name).toMatch(/\.jpg$/)
+    expect(out.size).toBeLessThanOrEqual(UPLOAD_TARGET_BYTES)
+    expect(close).toHaveBeenCalled()
+  })
+
+  it('falls back to original when canvas has no 2d context', async () => {
+    const big = new File([new Uint8Array(UPLOAD_TARGET_BYTES + 50)], 'phone.png', {
+      type: PNG,
+    })
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 2000, height: 2000, close: vi.fn() })
+    )
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({
+        width: 0,
+        height: 0,
+        getContext: () => null,
+        toBlob: vi.fn(),
+      })),
+    })
+    await expect(compressImageForUpload(big)).resolves.toBe(big)
+  })
+
+  it('returns original when every toBlob pass stays oversized', async () => {
+    const big = new File([new Uint8Array(UPLOAD_TARGET_BYTES + 50)], 'huge.jpg', {
+      type: JPEG,
+    })
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 1000, height: 1000, close: vi.fn() })
+    )
+    const hugeBlob = new Blob([new Uint8Array(UPLOAD_TARGET_BYTES + 1)], { type: JPEG })
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: vi.fn() }),
+        toBlob: (cb: BlobCallback) => cb(hugeBlob),
+      })),
+    })
+    await expect(compressImageForUpload(big)).resolves.toBe(big)
   })
 })

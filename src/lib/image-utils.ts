@@ -1,6 +1,8 @@
 export const MAX_IMAGES = 3;
 export const MAX_BYTES_PER_IMAGE = 10 * 1024 * 1024; // 10MB
-export const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
+/** Target compressed size before multipart upload (under typical serverless body limits). */
+export const UPLOAD_TARGET_BYTES = 3.5 * 1024 * 1024;
+export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 // Embed inline instead of attaching when total decoded size exceeds 10MB
 export const INLINE_THRESHOLD_BYTES = 10 * 1024 * 1024;
 
@@ -18,10 +20,10 @@ export function validateImageFiles(
   }
   for (const f of files) {
     if (!ACCEPTED_TYPES.includes(f.type)) {
-      return `${f.name}: only JPEG and PNG are accepted.`;
+      return `${f.name}: only JPEG, PNG, or WebP are accepted.`;
     }
     if (f.size > MAX_BYTES_PER_IMAGE) {
-      return `${f.name}: images must be under 5MB.`;
+      return `${f.name}: images must be under 10MB.`;
     }
   }
   return null;
@@ -51,4 +53,53 @@ export function buildImageAttachments(
     filename: img.name,
     content: Buffer.from(img.data, "base64"),
   }));
+}
+
+/**
+ * Client-side downscale/compress so phone photos under 10MB still fit
+ * Vercel multipart request limits before hitting POST /api/contact/upload.
+ * Falls back to the original file when Canvas is unavailable or compression fails.
+ */
+export async function compressImageForUpload(
+  file: File,
+  targetBytes: number = UPLOAD_TARGET_BYTES
+): Promise<File> {
+  if (file.size <= targetBytes) return file;
+  if (typeof document === "undefined") return file;
+
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return file;
+
+  try {
+    const maxEdge = 2048;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    let width = Math.max(1, Math.round(bitmap.width * scale));
+    let height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    const preferJpeg = file.type !== "image/png";
+    const outType = preferJpeg ? "image/jpeg" : "image/png";
+
+    for (let quality = 0.82; quality >= 0.45; quality -= 0.12) {
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      const blob: Blob | null = await new Promise((resolve) =>
+        canvas.toBlob(resolve, outType, preferJpeg ? quality : undefined)
+      );
+      if (blob && blob.size <= targetBytes) {
+        const base = file.name.replace(/\.[^.]+$/, "") || "reference";
+        const ext = outType === "image/png" ? "png" : "jpg";
+        return new File([blob], `${base}.${ext}`, { type: outType, lastModified: Date.now() });
+      }
+      // Shrink further if still too large
+      width = Math.max(1, Math.round(width * 0.85));
+      height = Math.max(1, Math.round(height * 0.85));
+    }
+
+    return file;
+  } finally {
+    bitmap.close();
+  }
 }

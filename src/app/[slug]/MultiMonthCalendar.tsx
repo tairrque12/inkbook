@@ -35,6 +35,8 @@ export interface MultiMonthCalendarProps {
   error?: boolean;
   /** Anchor "today" for tests / SSR stability */
   now?: Date;
+  /** Compact chrome for embedding inside BookingDrawer Step 2 */
+  embedded?: boolean;
 }
 
 function timezoneHint(location?: string): string | null {
@@ -55,6 +57,7 @@ export function MultiMonthCalendar({
   loading = false,
   error = false,
   now = new Date(),
+  embedded = false,
 }: MultiMonthCalendarProps) {
   const todayKey = localDateKey(now);
   const openSet = useMemo(() => new Set(openDates.filter((d) => d >= todayKey)), [openDates, todayKey]);
@@ -94,20 +97,33 @@ export function MultiMonthCalendar({
     <div className="flex flex-col gap-4" data-testid="multi-month-calendar">
       <section
         aria-label="Open calendar"
-        className="rounded-2xl border border-bone/10 bg-elevated px-3 py-4 sm:px-4"
+        className={
+          embedded
+            ? "rounded-2xl border border-bone/10 bg-elevated px-3 py-3 sm:px-4"
+            : "rounded-2xl border border-bone/10 bg-elevated px-3 py-4 sm:px-4"
+        }
       >
-        <div className="mb-1.5 flex items-baseline justify-between gap-2">
-          <h2 className="font-serif text-[22px] font-medium text-bone">Open Calendar</h2>
-          {syncedLive && (
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-champagne">
-              Synced Live
-            </span>
-          )}
-        </div>
-        <p className="mb-3.5 text-[12.5px] leading-relaxed text-stone">
-          Updated live from {artistName}&apos;s calendar — browse months ahead to plan around work
-          &amp; healing.
-        </p>
+        {!embedded && (
+          <>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <h2 className="font-serif text-[22px] font-medium text-bone">Open Calendar</h2>
+              {syncedLive && (
+                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-champagne">
+                  Synced Live
+                </span>
+              )}
+            </div>
+            <p className="mb-3.5 text-[12.5px] leading-relaxed text-stone">
+              Updated live from {artistName}&apos;s calendar — browse months ahead to plan around work
+              &amp; healing.
+            </p>
+          </>
+        )}
+        {embedded && syncedLive && (
+          <p className="mb-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-champagne">
+            Synced live{tz ? ` · ${tz.replace(/\s*\(.*\)\s*$/, "")}` : ""}
+          </p>
+        )}
 
         {loading ? (
           <p role="status" className="py-8 text-center text-sm text-stone">
@@ -225,23 +241,25 @@ export function MultiMonthCalendar({
               })}
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-bone/10 pt-2.5 text-[11.5px] text-stone">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-champagne" aria-hidden />
-                Selected
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-champagne bg-[#1B1B1F]"
-                  aria-hidden
-                />
-                Open slot
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#3A3835]" aria-hidden />
-                Booked / Closed
-              </span>
-            </div>
+            {!embedded && (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-bone/10 pt-2.5 text-[11.5px] text-stone">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-champagne" aria-hidden />
+                  Selected
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-champagne bg-[#1B1B1F]"
+                    aria-hidden
+                  />
+                  Open slot
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#3A3835]" aria-hidden />
+                  Booked / Closed
+                </span>
+              </div>
+            )}
 
             {!loading && !error && openSet.size === 0 && (
               <p role="status" className="mt-3 text-center text-sm text-stone">
@@ -253,7 +271,7 @@ export function MultiMonthCalendar({
         )}
       </section>
 
-      {previewMonth && !loading && !error && (
+      {previewMonth && !loading && !error && !embedded && (
         <section
           aria-label={`${MONTH_FULL[previewMonth.month]} ${previewMonth.year} open dates`}
           className="rounded-2xl border border-bone/10 bg-elevated px-4 py-3.5"
