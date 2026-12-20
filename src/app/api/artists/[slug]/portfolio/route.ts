@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isArtistAuthenticated, isValidArtistSlug } from "@/lib/session-auth";
+import {
+  extensionForMime,
+  isPortfolioMime,
+  magicBytesMatchMime,
+} from "@/lib/image-mime";
 
 function getAdminClient() {
   const url = process.env.SUPABASE_URL;
@@ -14,6 +20,14 @@ export async function POST(
 ) {
   const { slug } = await params;
 
+  if (!slug || !isValidArtistSlug(slug)) {
+    return NextResponse.json({ error: "Invalid artist slug" }, { status: 400 });
+  }
+
+  if (!(await isArtistAuthenticated(slug))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -24,7 +38,7 @@ export async function POST(
   const file = formData.get("file") as File | null;
   if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
 
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+  if (!isPortfolioMime(file.type)) {
     return NextResponse.json({ error: "Only JPEG, PNG, and WebP are accepted" }, { status: 400 });
   }
 
@@ -32,11 +46,24 @@ export async function POST(
     return NextResponse.json({ error: "File must be under 8MB" }, { status: 400 });
   }
 
+  const arrayBuffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuffer);
+
+  if (!magicBytesMatchMime(bytes, file.type)) {
+    return NextResponse.json(
+      { error: "File content does not match declared content type" },
+      { status: 400 }
+    );
+  }
+
+  const ext = extensionForMime(file.type);
+  if (!ext) {
+    return NextResponse.json({ error: "Only JPEG, PNG, and WebP are accepted" }, { status: 400 });
+  }
+
   const db = getAdminClient();
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
   const filename = `${slug}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const arrayBuffer = await file.arrayBuffer();
   const { error } = await db.storage
     .from("portfolio")
     .upload(filename, arrayBuffer, { contentType: file.type });

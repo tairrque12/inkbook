@@ -195,6 +195,7 @@ export function BookingSection({ availableDates, artistName = "Miguel", location
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          artistSlug: slug,
           preferredDate: selectedDate,
           images: imagePayloads,
         }),
