@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowIcon } from "../icons";
 import { UserNav } from "../UserNav";
+import { CANONICAL_ORIGIN } from "@/lib/seo";
 import {
   buildTattooBookingSoftwareJsonLd,
   serializeJsonLd,
@@ -13,13 +14,13 @@ export const metadata: Metadata = {
   description:
     "Free tattoo booking software for artists. Replace Instagram DMs with a dark-gallery booking page: transparent pricing, live open dates, and client briefs — no app required.",
   alternates: {
-    canonical: "https://ink-book.com/tattoo-booking-software",
+    canonical: `${CANONICAL_ORIGIN}/tattoo-booking-software`,
   },
   openGraph: {
     title: "Free Tattoo Booking Software — InkBook",
     description:
       "Stop booking tattoos in Instagram DMs. Claim a free ink-book.com link with live calendar, pricing, and portfolio.",
-    url: "https://ink-book.com/tattoo-booking-software",
+    url: `${CANONICAL_ORIGIN}/tattoo-booking-software`,
     type: "website",
     siteName: "InkBook",
   },

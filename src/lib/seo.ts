@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { ARTISTS } from "./mock-artists";
 
-export const CANONICAL_ORIGIN = "https://ink-book.com";
+export const CANONICAL_ORIGIN = "https://www.ink-book.com";
 
 export const STATIC_SITEMAP_ROUTES = [
   { path: "/", changeFrequency: "weekly" as const, priority: 1 },

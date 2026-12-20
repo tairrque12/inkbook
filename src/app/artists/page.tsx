@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CANONICAL_ORIGIN } from "@/lib/seo";
 import { SearchArtists } from "../SearchArtists";
 import { UserNav } from "../UserNav";
 
 export const metadata: Metadata = {
   title: "Find tattoo artists — inkbook",
   description: "Browse tattoo artists on ink-book and book a consultation.",
+  alternates: {
+    canonical: `${CANONICAL_ORIGIN}/artists`,
+  },
 };
 
 export default function ArtistsDirectoryPage() {

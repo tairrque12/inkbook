@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildArtistMetadata } from "./artist-metadata";
 import type { ArtistProfile } from "./mock-artists";
+import { CANONICAL_ORIGIN } from "./seo";
 
 const miguelLike: ArtistProfile = {
   slug: "miguel",
@@ -34,14 +35,19 @@ const dbArtist: ArtistProfile = {
 };
 
 describe("buildArtistMetadata", () => {
-  it("builds title, description, and openGraph for mock artist (miguel)", () => {
+  it("builds title, description, canonical, and openGraph for mock artist (miguel)", () => {
     const meta = buildArtistMetadata(miguelLike);
 
     expect(meta.title).toBe("Miguel — Austin, TX Tattoo Artist | InkBook");
     expect(meta.description).toMatch(/realism tattooing/i);
+    expect(meta.alternates?.canonical).toBe(`${CANONICAL_ORIGIN}/miguel`);
+    expect(new URL(String(meta.alternates?.canonical)).origin).toBe(
+      "https://www.ink-book.com"
+    );
     expect(meta.openGraph).toMatchObject({
       title: "Miguel — Austin, TX Tattoo Artist | InkBook",
       type: "profile",
+      url: `${CANONICAL_ORIGIN}/miguel`,
     });
     expect(meta.openGraph?.images).toEqual([
       { url: "/portfolio/MiguelTat1.JPEG" },

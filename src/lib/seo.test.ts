@@ -37,7 +37,12 @@ describe("seo helpers", () => {
     else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
   });
 
-  it("buildRobots allows public routes, disallows private paths, and points sitemap at ink-book.com", () => {
+  it("exports CANONICAL_ORIGIN as the live www host", () => {
+    expect(CANONICAL_ORIGIN).toBe("https://www.ink-book.com");
+    expect(new URL(CANONICAL_ORIGIN).origin).toBe("https://www.ink-book.com");
+  });
+
+  it("buildRobots allows public routes, disallows private paths, and points sitemap at www.ink-book.com", () => {
     const robots = buildRobots();
     expect(robots.rules).toMatchObject({
       userAgent: "*",
@@ -45,6 +50,9 @@ describe("seo helpers", () => {
       disallow: [...ROBOTS_DISALLOW],
     });
     expect(robots.sitemap).toBe(`${CANONICAL_ORIGIN}/sitemap.xml`);
+    expect(new URL(String(robots.sitemap)).origin).toBe(
+      "https://www.ink-book.com"
+    );
     expect(ROBOTS_DISALLOW).toEqual([
       "/admin",
       "/dashboard",
@@ -106,12 +114,13 @@ describe("seo helpers", () => {
     expect(
       urls.every((u) => {
         try {
-          return new URL(u).origin === CANONICAL_ORIGIN;
+          return new URL(u).origin === "https://www.ink-book.com";
         } catch {
           return false;
         }
       })
     ).toBe(true);
+    expect(CANONICAL_ORIGIN).toBe("https://www.ink-book.com");
     expect(new Set(urls).size).toBe(urls.length);
   });
 });

@@ -17,6 +17,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.ink-book.com"),
   title: "inkbook",
   description: "Professional booking pages for tattoo artists.",
 };

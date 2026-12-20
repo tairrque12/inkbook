@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ArtistProfile } from "./mock-artists";
 import { formatCityDisplay } from "./format-city";
+import { CANONICAL_ORIGIN } from "./seo";
 
 const SITE_NAME = "InkBook";
 const FALLBACK_DESCRIPTION =
@@ -67,14 +68,19 @@ export function buildArtistMetadata(
   const title = artistTitle(artist);
   const description = artistDescription(artist);
   const image = heroImageUrl(artist);
+  const canonical = `${CANONICAL_ORIGIN}/${artist.slug}`;
 
   return {
     title,
     description,
+    alternates: {
+      canonical,
+    },
     openGraph: {
       title,
       description,
       type: "profile",
+      url: canonical,
       ...(image ? { images: [{ url: image }] } : {}),
     },
   };
