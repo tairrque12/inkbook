@@ -8,7 +8,7 @@ import { UserNav } from "./UserNav";
 export const metadata: Metadata = {
   title: "inkbook — Booking pages for tattoo artists",
   description:
-    "Your professional booking page, live in 3 clicks. Replace client DMs with ink-book.",
+    "Your professional booking page, live in 6 quick steps. Replace client DMs with ink-book.",
 };
 
 const HOW_IT_WORKS = [
@@ -60,7 +60,7 @@ export default function LandingPage() {
           >
             Your booking page.
             <br />
-            Live in 3 clicks.
+            Live in 6 quick steps.
           </h1>
           <div className="hero-line-3 flex items-start gap-5 mb-12">
             <div className="w-8 h-px bg-[#2a2a2a] shrink-0 mt-3" />

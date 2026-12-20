@@ -75,10 +75,9 @@ export function SignupForm() {
     router.push(`/onboarding/${slug}/plan`);
   }
 
-  const baseUrl =
-    typeof window !== "undefined"
-      ? window.location.host
-      : "ink-book.com";
+  // Deterministic branded host — never read window.location during render
+  // (SSR vs www/preview host caused React #418 hydration mismatches).
+  const baseUrl = "ink-book.com";
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">

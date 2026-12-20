@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { getArtist, type ArtistProfile, type PricingTier, type PortfolioItem } from "@/lib/mock-artists";
+import { buildArtistMetadata } from "@/lib/artist-metadata";
 import { BookingSection } from "./BookingSection";
 import { PaymentGrid } from "./PaymentGrid";
 import { PortfolioGallery } from "./PortfolioGallery";
@@ -41,6 +43,20 @@ async function getArtistProfile(slug: string): Promise<ArtistProfile | undefined
   }
   // Fall back to mock data
   return getArtist(slug);
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const artist = await getArtistProfile(slug);
+    return buildArtistMetadata(artist);
+  } catch {
+    return buildArtistMetadata(undefined);
+  }
 }
 
 export default async function ArtistPage({

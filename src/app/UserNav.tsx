@@ -32,6 +32,7 @@ export function UserNav() {
         href={`/dashboard/${slug}`}
         className="h-10 w-10 flex items-center justify-center border border-cream text-cream hover:bg-cream hover:text-black transition-colors rounded-full"
         title="Dashboard"
+        aria-label="Dashboard"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -51,11 +52,19 @@ export function UserNav() {
   }
 
   return (
-    <Link
-      href="/signup"
-      className="h-10 px-5 border border-cream text-cream text-xs tracking-widest uppercase hover:bg-cream hover:text-black transition-colors flex items-center"
-    >
-      Get started free
-    </Link>
+    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <Link
+        href="/login"
+        className="h-10 px-2 sm:px-3 text-cream text-xs tracking-widest uppercase hover:opacity-70 transition-opacity flex items-center whitespace-nowrap"
+      >
+        Sign in
+      </Link>
+      <Link
+        href="/signup"
+        className="h-10 px-3 sm:px-5 border border-cream text-cream text-xs tracking-widest uppercase hover:bg-cream hover:text-black transition-colors flex items-center whitespace-nowrap"
+      >
+        Get started free
+      </Link>
+    </div>
   );
 }
