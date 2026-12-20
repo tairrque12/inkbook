@@ -13,7 +13,7 @@ describe("UserNav", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Sign in → /login and Get started free when signed out", async () => {
+  it("renders Sign in → /login and Get Started when signed out", async () => {
     vi.mocked(fetch).mockResolvedValue({
       json: async () => ({ authenticated: false }),
     } as Response);
@@ -23,7 +23,7 @@ describe("UserNav", () => {
     const signIn = await screen.findByRole("link", { name: /sign in/i });
     expect(signIn).toHaveAttribute("href", "/login");
 
-    const getStarted = screen.getByRole("link", { name: /get started free/i });
+    const getStarted = screen.getByRole("link", { name: /^get started$/i });
     expect(getStarted).toHaveAttribute("href", "/signup");
   });
 

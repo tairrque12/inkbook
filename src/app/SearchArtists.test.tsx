@@ -1,9 +1,31 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SearchArtists } from "./SearchArtists";
 
-describe("SearchArtists city display", () => {
+const artists = [
+  {
+    slug: "miguel",
+    name: "Miguel",
+    location: "Austin, TX",
+    styles: ["Realism", "Portrait"],
+    bio: "",
+    thumbnail: "/portfolio/MiguelTat1.JPEG",
+    portfolioCount: 9,
+  },
+  {
+    slug: "juan",
+    name: "Juan",
+    location: "indio, ca",
+    styles: ["Traditional"],
+    bio: "",
+    thumbnail: null,
+    portfolioCount: 0,
+  },
+];
+
+describe("SearchArtists", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
   });
@@ -13,41 +35,69 @@ describe("SearchArtists city display", () => {
     vi.restoreAllMocks();
   });
 
-  it("normalizes city casing on directory cards (UI only)", async () => {
+  it("renders portfolio thumbnails and formatCityDisplay casing", async () => {
     vi.mocked(fetch).mockResolvedValue({
-      json: async () => [
-        {
-          slug: "lowcase",
-          name: "Low Case",
-          location: "austin, tx",
-          styles: ["Realism"],
-          bio: "",
-        },
-        {
-          slug: "upcase",
-          name: "Up Case",
-          location: "LOS ANGELES, CA",
-          styles: ["Fine Line"],
-          bio: "",
-        },
-        {
-          slug: "multi",
-          name: "Multi Word",
-          location: "new york, ny",
-          styles: [],
-          bio: "",
-        },
-      ],
+      json: async () => artists,
     } as Response);
 
     render(<SearchArtists />);
 
     await waitFor(() => {
-      expect(screen.getByText("Austin, TX")).toBeInTheDocument();
+      expect(screen.getByText("Miguel")).toBeInTheDocument();
     });
-    expect(screen.getByText("Los Angeles, CA")).toBeInTheDocument();
-    expect(screen.getByText("New York, NY")).toBeInTheDocument();
-    expect(screen.queryByText("austin, tx")).not.toBeInTheDocument();
-    expect(screen.queryByText("LOS ANGELES, CA")).not.toBeInTheDocument();
+
+    const thumb = screen.getByRole("link", { name: /miguel/i }).querySelector("img");
+    expect(thumb).toHaveAttribute("src", "/portfolio/MiguelTat1.JPEG");
+    expect(thumb).toHaveClass("object-cover");
+
+    expect(screen.getByText("Austin, TX")).toBeInTheDocument();
+    expect(screen.getByText("Indio, CA")).toBeInTheDocument();
+    expect(screen.queryByText(/^indio, ca$/)).not.toBeInTheDocument();
+  });
+
+  it("renders monogram + Portfolio coming soon when thumbnail is null", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => artists,
+    } as Response);
+
+    render(<SearchArtists />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Juan")).toBeInTheDocument();
+    });
+
+    const juanLink = screen.getByRole("link", { name: /juan/i });
+    expect(juanLink.querySelector("img")).toBeNull();
+    expect(juanLink).toHaveTextContent("J");
+    expect(screen.getAllByText("Portfolio coming soon").length).toBeGreaterThan(0);
+  });
+
+  it("filters by name, city, or style", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => artists,
+    } as Response);
+
+    render(<SearchArtists />);
+    await screen.findByText("Miguel");
+
+    const input = screen.getByRole("textbox", { name: /search artists/i });
+    await user.type(input, "indio");
+
+    expect(screen.getByText("Juan")).toBeInTheDocument();
+    expect(screen.queryByText("Miguel")).not.toBeInTheDocument();
+  });
+
+  it("can hide the section heading for homepage embedding", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => artists,
+    } as Response);
+
+    render(<SearchArtists showHeading={false} />);
+    await screen.findByText("Miguel");
+
+    expect(
+      screen.queryByRole("heading", { name: /find your/i })
+    ).not.toBeInTheDocument();
   });
 });
