@@ -890,11 +890,13 @@ export function BookingDrawer({
                               if (!previewSrc || !previewSrc.startsWith("blob:")) return null;
                               return (
                               <div key={previewSrc} className="relative h-16 w-16 overflow-hidden rounded-lg border border-bone/15">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
+                                <Image
                                   src={previewSrc}
                                   alt={`Upload ${i + 1}`}
-                                  className="h-full w-full object-cover"
+                                  fill
+                                  sizes="64px"
+                                  unoptimized
+                                  className="object-cover"
                                 />
                                 <button
                                   type="button"
