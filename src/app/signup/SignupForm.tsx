@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { setPendingSignupPassword } from "@/lib/onboarding-store";
 
 function slugify(str: string) {
   return str
@@ -66,11 +67,13 @@ export function SignupForm() {
 
     setLoading(true);
 
-    // Store credentials in sessionStorage — account is created at the END of onboarding
+    // Non-sensitive signup fields only — password stays in memory (never clear-text storage).
+    // Account is created at the END of onboarding.
     sessionStorage.setItem(
       "inkbook_signup",
-      JSON.stringify({ name, slug, email, password })
+      JSON.stringify({ name, slug, email })
     );
+    setPendingSignupPassword(password);
 
     router.push(`/onboarding/${slug}/plan`);
   }
