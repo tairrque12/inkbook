@@ -1,21 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
-import { verifySessionToken } from "@/lib/admin-auth";
-
-const SESSION_COOKIE = "inkbook-session";
+import {
+  SESSION_COOKIE,
+  isArtistAuthenticated,
+  isValidArtistSlug,
+} from "@/lib/session-auth";
 
 function getAdminClient() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Supabase env vars not set");
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-}
-
-async function isAuthenticated(slug: string): Promise<boolean> {
-  const jar = await cookies();
-  const token = jar.get(`${SESSION_COOKIE}-${slug}`)?.value ?? "";
-  return verifySessionToken(token, slug);
 }
 
 export async function GET(
@@ -35,6 +30,14 @@ export async function PATCH(
 ) {
   const { slug } = await params;
 
+  if (!slug || !isValidArtistSlug(slug)) {
+    return NextResponse.json({ error: "Invalid artist slug" }, { status: 400 });
+  }
+
+  if (!(await isArtistAuthenticated(slug))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -46,6 +49,10 @@ export async function PATCH(
   const update: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) update[key] = body[key];
+  }
+
+  if (Object.keys(update).length === 0) {
+    return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }
 
   const db = getAdminClient();
@@ -61,7 +68,7 @@ export async function DELETE(
 ) {
   const { slug } = await params;
 
-  if (!(await isAuthenticated(slug))) {
+  if (!(await isArtistAuthenticated(slug))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

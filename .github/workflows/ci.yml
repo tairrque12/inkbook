@@ -17,7 +17,7 @@ jobs:
   # ── Step 1: Lint ────────────────────────────────────────────────────────────
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +30,7 @@ jobs:
   # ── Step 2: Type check ──────────────────────────────────────────────────────
   typecheck:
     name: Type Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,7 +43,7 @@ jobs:
   # ── Step 3: Unit tests + 90% coverage gate ──────────────────────────────────
   unit-tests:
     name: Unit Tests (90% coverage gate)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [lint, typecheck]
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
   # ── Step 4: Integration tests ───────────────────────────────────────────────
   integration-tests:
     name: Integration Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [unit-tests]
     env:
       DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
@@ -81,7 +81,7 @@ jobs:
   # ── Step 5: E2E tests — mobile viewport 375px minimum ───────────────────────
   e2e-tests:
     name: E2E Tests (Playwright — mobile 375px)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [integration-tests]
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +106,7 @@ jobs:
   # ── Step 6: Build check ─────────────────────────────────────────────────────
   build:
     name: Build Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [e2e-tests]
     steps:
       - uses: actions/checkout@v4
@@ -121,10 +121,10 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
-  # ── Step 7: Security scan ───────────────────────────────────────────────────
+  # ── Step 7: Security scan (npm audit + CodeQL) ───────────────────────────────
   security:
     name: Security Scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [lint, typecheck]
     permissions:
       security-events: write
@@ -146,11 +146,48 @@ jobs:
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@v3
 
+  # ── Step 7b: Secret scan (gitleaks) ─────────────────────────────────────────
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ── Step 7c: SAST (semgrep) ─────────────────────────────────────────────────
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-24.04
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      # Use explicit registry packs (not --config auto) so CI does not require
+      # Semgrep metrics phone-home, while still failing on real findings.
+      - name: Semgrep scan (fail on findings)
+        run: semgrep scan --config p/typescript --config p/javascript --config p/react --error --metrics=off src/
+
+  # ── Step 7d: Dependency advisory scan (osv-scanner) ─────────────────────────
+  osv-scanner:
+    name: OSV Scanner
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan lockfile with OSV Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.2.2
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json
+
   # ── Step 8: Deploy to Vercel staging (auto on merge to main) ────────────────
   deploy-staging:
     name: Deploy → Vercel Staging
-    runs-on: ubuntu-latest
-    needs: [build, security]
+    runs-on: ubuntu-24.04
+    needs: [build, security, gitleaks, semgrep, osv-scanner]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     environment:
       name: staging
@@ -177,7 +214,7 @@ jobs:
   # ── Step 9: Deploy to production (manual approval required) ─────────────────
   deploy-production:
     name: Deploy → Production (manual approval)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [deploy-staging]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     # Requires a GitHub Environment named "production" with required reviewers configured.

@@ -15,7 +15,7 @@ describe("storefront availability and consultation", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
     HTMLElement.prototype.scrollIntoView = vi.fn();
-    render(<BookingSection availableDates={[date]} />);
+    render(<BookingSection availableDates={[date]} slug="ada-ink" />);
     fireEvent.click(await screen.findByRole("button", { name: `Request ${date}` }));
     expect(screen.getByLabelText("Preferred Date")).toHaveValue(date);
     fireEvent.change(screen.getByLabelText("Full Name *"), { target: { value: "Test Client" } });
@@ -23,7 +23,12 @@ describe("storefront availability and consultation", () => {
     fireEvent.change(screen.getByLabelText("Tattoo Idea *"), { target: { value: "Portrait tattoo" } });
     fireEvent.click(screen.getByRole("button", { name: "Send Request" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/contact", expect.objectContaining({ method: "POST" })));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ preferredDate: date, idea: "Portrait tattoo", email: "client@example.test" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      preferredDate: date,
+      idea: "Portrait tattoo",
+      email: "client@example.test",
+      artistSlug: "ada-ink",
+    });
     expect(await screen.findByText("Request sent.")).toBeVisible();
   });
 });

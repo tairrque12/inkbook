@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const createConsultation = vi.fn();
+const emailsSend = vi.fn();
+const artistSingle = vi.fn();
+
+vi.mock("@/services/consultation-service", () => {
+  return {
+    ConsultationService: class {
+      create = createConsultation;
+    },
+  };
+});
+
+vi.mock("resend", () => ({
+  Resend: class {
+    emails = { send: emailsSend };
+  },
+}));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: vi.fn(() => ({
+    from: vi.fn((table: string) => {
+      if (table === "artists") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              single: artistSingle,
+            })),
+          })),
+        };
+      }
+      return {};
+    }),
+  })),
+}));
+
+vi.mock("@/lib/mock-artists", () => ({
+  getArtist: vi.fn((slug: string) =>
+    slug === "miguel" ? { slug: "miguel", name: "Miguel" } : undefined
+  ),
+}));
+
+function contactRequest(body: unknown) {
+  return new Request("http://localhost/api/contact", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+const baseBody = {
+  name: "Client Example",
+  email: "client@example.test",
+  phone: "555-0100",
+  idea: "Fine line sleeve",
+  preferredDate: "2026-08-01",
+  budget: "$800",
+  message: "Hello",
+};
+
+describe("POST /api/contact", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    createConsultation.mockReset();
+    emailsSend.mockReset();
+    artistSingle.mockReset();
+    createConsultation.mockResolvedValue({ id: "c1" });
+    emailsSend.mockResolvedValue({ id: "email-1" });
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
+    process.env.ARTIST_EMAIL = "miguel-fallback@example.test";
+    // Avoid the substring "placeholder" which the route treats as a no-op key.
+    process.env.RESEND_API_KEY = "re_test_live_key";
+  });
+
+  async function loadRoute() {
+    return import("./route");
+  }
+
+  it("rejects invalid artistSlug with 400", async () => {
+    const { POST } = await loadRoute();
+    const res = await POST(contactRequest({ ...baseBody, artistSlug: "Bad_Slug!" }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: expect.stringMatching(/slug/i) });
+  });
+
+  it("rejects unknown artistSlug with 404 (does not silently use miguel)", async () => {
+    artistSingle.mockResolvedValue({ data: null, error: { message: "not found" } });
+    const { POST } = await loadRoute();
+    const res = await POST(contactRequest({ ...baseBody, artistSlug: "nobody" }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Artist not found" });
+    expect(createConsultation).not.toHaveBeenCalled();
+  });
+
+  it("writes consultation under the resolved artist_slug and emails that artist", async () => {
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(contactRequest({ ...baseBody, artistSlug: "ada-ink" }));
+    expect(res.status).toBe(200);
+    expect(createConsultation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        artistSlug: "ada-ink",
+        customerEmail: "client@example.test",
+        tattooIdea: "Fine line sleeve",
+      })
+    );
+    expect(emailsSend).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "ada@example.test" })
+    );
+  });
+
+  it("falls back to ARTIST_EMAIL only for mock-backed miguel without DB email", async () => {
+    artistSingle.mockResolvedValue({ data: null, error: { message: "not found" } });
+    const { POST } = await loadRoute();
+    const res = await POST(contactRequest({ ...baseBody, artistSlug: "miguel" }));
+    expect(res.status).toBe(200);
+    expect(createConsultation).toHaveBeenCalledWith(
+      expect.objectContaining({ artistSlug: "miguel" })
+    );
+    expect(emailsSend).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "miguel-fallback@example.test" })
+    );
+  });
+
+  it("succeeds without Resend when API key is unset (best-effort)", async () => {
+    delete process.env.RESEND_API_KEY;
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(contactRequest({ ...baseBody, artistSlug: "ada-ink" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(emailsSend).not.toHaveBeenCalled();
+  });
+});
