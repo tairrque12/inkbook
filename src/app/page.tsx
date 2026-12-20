@@ -12,6 +12,7 @@ import {
   buildHomepageJsonLd,
   serializeJsonLd,
 } from "@/lib/structured-data";
+import { CANONICAL_ORIGIN } from "@/lib/seo";
 import { instagramHandle } from "@/lib/homepage-availability";
 import { SearchArtists } from "./SearchArtists";
 import { UserNav } from "./UserNav";
@@ -23,6 +24,10 @@ export const metadata: Metadata = {
   title: "inkbook — Book real tattoo artists. Artists, get booked.",
   description:
     "Search by city, style, or name and request an open date. Artists: claim a free booking page and take consultation requests.",
+  alternates: {
+    // Next.js metadata normalizes the root canonical without a trailing slash.
+    canonical: CANONICAL_ORIGIN,
+  },
 };
 
 const FREE_FEATURES = [

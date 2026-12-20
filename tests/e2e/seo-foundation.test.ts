@@ -77,11 +77,21 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     const sitemap = await page.request.get("/sitemap.xml");
     expect(sitemap.status()).toBe(200);
     const sitemapBody = await sitemap.text();
-    expect(sitemapBody).toContain("https://ink-book.com/");
-    expect(sitemapBody).toContain("https://ink-book.com/artists");
-    expect(sitemapBody).toContain("https://ink-book.com/tattoo-booking-software");
-    expect(sitemapBody).toContain("https://ink-book.com/signup");
-    expect(sitemapBody).toContain("https://ink-book.com/miguel");
+    const locUrls = [...sitemapBody.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (m) => m[1]
+    );
+    expect(locUrls).toEqual(
+      expect.arrayContaining([
+        "https://www.ink-book.com/",
+        "https://www.ink-book.com/artists",
+        "https://www.ink-book.com/tattoo-booking-software",
+        "https://www.ink-book.com/signup",
+        "https://www.ink-book.com/miguel",
+      ])
+    );
+    expect(
+      locUrls.every((u) => new URL(u).origin === "https://www.ink-book.com")
+    ).toBe(true);
 
     const robots = await page.request.get("/robots.txt");
     expect(robots.status()).toBe(200);
@@ -92,7 +102,32 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     expect(robotsBody).toMatch(/Disallow:\s*\/onboarding/i);
     expect(robotsBody).toMatch(/Disallow:\s*\/api/i);
     expect(robotsBody).toMatch(/Disallow:\s*\/welcome/i);
-    expect(robotsBody).toContain("https://ink-book.com/sitemap.xml");
+    const sitemapLine = robotsBody
+      .split("\n")
+      .find((line) => /^Sitemap:\s*/i.test(line));
+    expect(sitemapLine).toBeTruthy();
+    const sitemapUrl = sitemapLine!.replace(/^Sitemap:\s*/i, "").trim();
+    expect(new URL(sitemapUrl).origin).toBe("https://www.ink-book.com");
+    expect(sitemapUrl).toBe("https://www.ink-book.com/sitemap.xml");
+
+    async function expectCanonical(path: string, expected: string) {
+      await page.goto(path);
+      const href = await page
+        .locator('link[rel="canonical"]')
+        .first()
+        .getAttribute("href");
+      expect(href).toBeTruthy();
+      expect(new URL(href!).origin).toBe("https://www.ink-book.com");
+      expect(href).toBe(expected);
+    }
+
+    await expectCanonical("/", "https://www.ink-book.com");
+    await expectCanonical("/artists", "https://www.ink-book.com/artists");
+    await expectCanonical(
+      "/tattoo-booking-software",
+      "https://www.ink-book.com/tattoo-booking-software"
+    );
+    await expectCanonical("/miguel", "https://www.ink-book.com/miguel");
 
     await page.goto("/miguel");
     const viral = page.getByRole("link", {

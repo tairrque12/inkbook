@@ -8,6 +8,9 @@ describe("robots.ts", () => {
       allow: "/",
       disallow: ["/admin", "/dashboard", "/onboarding", "/api", "/welcome"],
     });
-    expect(result.sitemap).toBe("https://ink-book.com/sitemap.xml");
+    expect(result.sitemap).toBe("https://www.ink-book.com/sitemap.xml");
+    expect(new URL(String(result.sitemap)).origin).toBe(
+      "https://www.ink-book.com"
+    );
   });
 });

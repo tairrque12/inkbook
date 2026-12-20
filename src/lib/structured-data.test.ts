@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArtistProfile } from "./mock-artists";
+import { CANONICAL_ORIGIN } from "./seo";
 import {
   buildArtistProfileJsonLd,
   buildHomepageJsonLd,
@@ -22,11 +23,17 @@ describe("serializeJsonLd", () => {
 });
 
 describe("homepage + landing JSON-LD", () => {
-  it("buildHomepageJsonLd includes SoftwareApplication and Organization", () => {
+  it("buildHomepageJsonLd includes SoftwareApplication and Organization on www origin", () => {
     const ld = buildHomepageJsonLd() as { "@graph": Record<string, unknown>[] };
     const types = ld["@graph"].map((n) => n["@type"]);
     expect(types).toContain("SoftwareApplication");
     expect(types).toContain("Organization");
+    for (const node of ld["@graph"]) {
+      if (typeof node.url === "string") {
+        expect(new URL(node.url).origin).toBe(CANONICAL_ORIGIN);
+        expect(new URL(node.url).origin).toBe("https://www.ink-book.com");
+      }
+    }
   });
 
   it("buildTattooBookingSoftwareJsonLd matches FAQ copy verbatim", () => {
@@ -43,6 +50,11 @@ describe("homepage + landing JSON-LD", () => {
         TATTOO_BOOKING_SOFTWARE_FAQS[i].answer
       );
     });
+    const software = ld["@graph"].find(
+      (n) => n["@type"] === "SoftwareApplication"
+    ) as { url: string };
+    expect(new URL(software.url).origin).toBe("https://www.ink-book.com");
+    expect(software.url).toBe(`${CANONICAL_ORIGIN}/tattoo-booking-software`);
   });
 });
 
@@ -66,7 +78,8 @@ describe("buildArtistProfileJsonLd", () => {
     };
     const person = ld["@graph"][0];
     expect(person["@type"]).toEqual(["LocalBusiness", "Person"]);
-    expect(person.url).toBe("https://ink-book.com/miguel");
+    expect(person.url).toBe("https://www.ink-book.com/miguel");
+    expect(new URL(String(person.url)).origin).toBe("https://www.ink-book.com");
     expect(person.name).toBe("Miguel");
     expect(person.description).toBe("Realism specialist <custom>");
 
