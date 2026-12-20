@@ -9,7 +9,7 @@ export function PortfolioGallery({
   onInspect,
 }: {
   items: PortfolioItem[];
-  onInspect: (index: number) => void;
+  onInspect: (index: number, opener: HTMLButtonElement) => void;
 }) {
   if (items.length === 0) {
     return (
@@ -48,7 +48,7 @@ export function PortfolioGallery({
             >
               <button
                 type="button"
-                onClick={() => onInspect(index)}
+                onClick={(event) => onInspect(index, event.currentTarget)}
                 aria-label={label}
                 className="group block w-full text-left"
               >

@@ -217,11 +217,16 @@ export function BookingSection({
           data: await fileToBase64(file),
         }))
       );
+      const pinnedNote = pinnedReference
+        ? `[Pinned portfolio reference: ${pieceDisplayTitle(pinnedReference) || pinnedReference.id} — ${pinnedReference.imageUrl}]`
+        : "";
+      const message = [pinnedNote, form.message.trim()].filter(Boolean).join("\n\n");
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          message,
           artistSlug: slug,
           preferredDate: selectedDate,
           images: imagePayloads,

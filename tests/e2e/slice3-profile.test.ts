@@ -105,18 +105,41 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await page.waitForSelector('h1:text-is("Miguel")');
     await page.waitForTimeout(400);
 
+    await expect(page.getByRole("heading", { name: "Miguel", exact: true })).toBeVisible();
+    await expect(page.getByText(/Books Open/i)).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Work/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Selected Work" })).toBeVisible();
+
     const layout = await page.evaluate(() => {
       const main = document.querySelector(".artist-storefront > div");
       const rect = main?.getBoundingClientRect();
+      const hero = document.querySelector('[data-testid="profile-hero-frame"]');
+      const heroRect = hero?.getBoundingClientRect();
+      const name = document.querySelector("h1")?.getBoundingClientRect();
+      const tabs = document.querySelector('[role="tablist"]')?.getBoundingClientRect();
+      const dock = document.querySelector(".artist-dock")?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
         contentWidth: rect?.width ?? 0,
+        heroWidth: heroRect?.width ?? 0,
+        heroHeight: heroRect?.height ?? 0,
+        nameBottom: name?.bottom ?? 0,
+        tabsBottom: tabs?.bottom ?? 0,
+        dockTop: dock?.top ?? window.innerHeight,
       };
     });
 
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.contentWidth).toBeLessThanOrEqual(980);
+    expect(layout.heroWidth).toBeGreaterThanOrEqual(330);
+    expect(layout.heroWidth).toBeLessThanOrEqual(390);
+    expect(layout.heroHeight).toBeGreaterThanOrEqual(410);
+    expect(layout.heroHeight).toBeLessThanOrEqual(490);
+    expect(layout.nameBottom).toBeLessThan(layout.dockTop);
+    expect(layout.tabsBottom).toBeLessThan(layout.dockTop);
+    expect(layout.tabsBottom).toBeLessThanOrEqual(layout.innerHeight);
 
     await page.getByTestId("portfolio-section").getByRole("button", { name: /Inspect / }).first().click();
     await expect(page.getByRole("dialog", { name: "Piece details" })).toBeVisible();
@@ -129,5 +152,55 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await page.waitForTimeout(200);
     const workDesktop = await capture(page, "miguel-work-1440.png");
     expect(workDesktop.scrollWidth).toBeLessThanOrEqual(workDesktop.innerWidth);
+  });
+
+  test("Calendar & Pricing shows the full interactive calendar and prefills the chosen date", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/miguel");
+    await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
+    await expect(page.getByRole("heading", { name: "Open dates" })).toBeVisible();
+    await expect(page.getByText("Browse calendar")).toBeVisible();
+
+    await page.getByText("Browse calendar").scrollIntoViewIfNeeded();
+    const calShot = await capture(page, "miguel-calendar-390.png");
+    expect(calShot.scrollWidth).toBeLessThanOrEqual(calShot.innerWidth);
+
+    const openDay = page.getByRole("button", { name: "2026-12-22", exact: true });
+    await expect(openDay).toBeVisible();
+    await openDay.click();
+    await expect(page.getByLabel("Preferred Date")).toHaveValue("2026-12-22");
+  });
+
+  test("submitting a pinned piece includes the reference in /api/contact", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/contact", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.goto("/miguel");
+    await page.getByTestId("portfolio-section").getByRole("button", { name: /Inspect / }).first().click();
+    await page.getByRole("button", { name: /Book a piece like this/i }).click();
+    await expect(page.getByTestId("pinned-reference")).toBeVisible();
+
+    await page.getByLabel("Full Name *").fill("Test Client");
+    await page.getByLabel("Email *").fill("client@example.test");
+    await page.getByLabel("Tattoo Idea *").fill("A piece like this");
+
+    const contactPromise = page.waitForRequest(
+      (req) => req.url().includes("/api/contact") && req.method() === "POST"
+    );
+    await page.getByRole("button", { name: "Send Request" }).click();
+    const contactReq = await contactPromise;
+    const payload = contactReq.postDataJSON() as { message?: string; artistSlug?: string };
+    expect(payload.artistSlug).toBe("miguel");
+    expect(payload.message ?? "").toMatch(/Realism Piece|portfolio/i);
+    expect(payload.message ?? "").toMatch(/\/portfolio\//);
+    await expect(page.getByText("Request sent.")).toBeVisible();
   });
 });

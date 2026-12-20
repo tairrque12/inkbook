@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { PortfolioItem, PricingTier } from "@/lib/mock-artists";
 import { formatCityDisplay } from "@/lib/format-city";
 import {
@@ -11,6 +11,9 @@ import {
   pieceDisplayTitle,
   typicalSessionLabel,
 } from "@/lib/piece-caption";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
 export interface PieceSheetProps {
   items: PortfolioItem[];
@@ -24,6 +27,7 @@ export interface PieceSheetProps {
   savedIds: Set<string>;
   onToggleSave: (id: string) => void;
   onBookSimilar: (item: PortfolioItem) => void;
+  restoreFocusRef?: RefObject<HTMLElement | null>;
 }
 
 export function PieceSheet({
@@ -38,18 +42,33 @@ export function PieceSheet({
   savedIds,
   onToggleSave,
   onBookSimilar,
+  restoreFocusRef,
 }: PieceSheetProps) {
   const touchStartX = useRef<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const item = items[index];
   const city = formatCityDisplay(location);
   const headerLabel = [artistName, city].filter(Boolean).join(" · ").toUpperCase();
 
   useEffect(() => {
     if (!open) return;
-    closeRef.current?.focus();
+    const opener = restoreFocusRef?.current ?? null;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previous;
+      opener?.focus();
+    };
+  }, [open, restoreFocusRef]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function focusables() {
+      return Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    }
 
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -61,11 +80,25 @@ export function PieceSheet({
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         onIndexChange((index + 1) % items.length);
+      } else if (e.key === "Tab") {
+        const nodes = focusables();
+        if (nodes.length === 0) return;
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current?.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !dialogRef.current?.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     }
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [open, index, items.length, onClose, onIndexChange]);
@@ -100,6 +133,7 @@ export function PieceSheet({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Piece details"

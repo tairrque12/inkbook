@@ -36,11 +36,12 @@ describe("PortfolioGallery", () => {
     expect(screen.queryByText(/7 hours/)).not.toBeInTheDocument();
   });
 
-  it("calls onInspect with the tapped piece index", () => {
+  it("calls onInspect with the tapped piece index and opener button", () => {
     const onInspect = vi.fn();
     render(<PortfolioGallery items={pieces} onInspect={onInspect} />);
-    fireEvent.click(screen.getByRole("button", { name: /Inspect Portrait Study/i }));
-    expect(onInspect).toHaveBeenCalledWith(0);
+    const opener = screen.getByRole("button", { name: /Inspect Portrait Study/i });
+    fireEvent.click(opener);
+    expect(onInspect).toHaveBeenCalledWith(0, opener);
   });
 
   it("renders an intentional empty state when there are no photos", () => {

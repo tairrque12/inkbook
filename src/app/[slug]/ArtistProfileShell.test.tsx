@@ -36,10 +36,18 @@ const artist: ArtistProfile = {
 vi.mock("./BookingSection", () => ({
   BookingSection: ({
     pinnedReference,
+    hideAvailability,
   }: {
     pinnedReference?: { title?: string } | null;
+    hideAvailability?: boolean;
   }) => (
     <section id="book" data-testid="booking-section">
+      {!hideAvailability && (
+        <div data-testid="booking-calendar">
+          <h2>Open dates</h2>
+          <p>Browse calendar</p>
+        </div>
+      )}
       {pinnedReference ? (
         <div data-testid="pinned-ref">Pinned: {pinnedReference.title}</div>
       ) : (
@@ -90,15 +98,22 @@ describe("ArtistProfileShell", () => {
   it("switches tabs without inventing captions and opens piece sheet from work", async () => {
     render(<ArtistProfileShell artist={artist} />);
     fireEvent.click(screen.getByRole("tab", { name: /About/i }));
-    expect(screen.getByText(/Specializing in realism/i)).toBeVisible();
+    expect(screen.getByRole("heading", { name: /Meet Miguel/i })).toBeVisible();
+    expect(screen.getAllByText(/Specializing in realism/i).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("tab", { name: /Calendar & Pricing/i }));
-    expect(screen.getByTestId("upcoming-dates")).toBeVisible();
+    expect(screen.getByTestId("booking-calendar")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Open dates" })).toBeVisible();
+    expect(screen.getByText("Browse calendar")).toBeVisible();
     expect(screen.getByText("Full Day")).toBeVisible();
 
     fireEvent.click(screen.getByRole("tab", { name: /Work/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Inspect Portrait Study/i }));
+    const opener = screen.getByRole("button", { name: /Inspect Portrait Study/i });
+    opener.focus();
+    fireEvent.click(opener);
     expect(screen.getByRole("dialog", { name: /Piece details/i })).toBeVisible();
     expect(screen.getByText("1 / 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /close piece viewer/i }));
+    expect(opener).toHaveFocus();
   });
 });

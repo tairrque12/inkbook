@@ -125,4 +125,47 @@ describe("PieceSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /book a piece like this/i }));
     expect(onBookSimilar).toHaveBeenCalledWith(items[0]);
   });
+
+  it("traps Tab focus inside the dialog and restores focus to the opener on close", () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Inspect Portrait Study";
+    document.body.appendChild(opener);
+    opener.focus();
+    const restoreFocusRef = { current: opener };
+    const onClose = vi.fn();
+
+    const { unmount } = render(
+      <PieceSheet
+        items={items}
+        index={0}
+        open
+        onClose={onClose}
+        onIndexChange={vi.fn()}
+        artistName="Miguel"
+        location="Austin, TX"
+        pricing={tiers}
+        savedIds={new Set()}
+        onToggleSave={vi.fn()}
+        onBookSimilar={vi.fn()}
+        restoreFocusRef={restoreFocusRef}
+      />
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const closeBtn = screen.getByRole("button", { name: /close piece viewer/i });
+    const bookBtn = screen.getByRole("button", { name: /book a piece like this/i });
+    expect(closeBtn).toHaveFocus();
+
+    bookBtn.focus();
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(closeBtn).toHaveFocus();
+
+    closeBtn.focus();
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(bookBtn).toHaveFocus();
+
+    unmount();
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
 });

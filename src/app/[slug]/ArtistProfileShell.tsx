@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ArtistProfile, PortfolioItem } from "@/lib/mock-artists";
 import { formatCityDisplay } from "@/lib/format-city";
 import { booksOpenPill, formatNextOpenDate, matchPieceTier } from "@/lib/piece-caption";
-import { localDateKey, upcomingDateKeys, UpcomingDates } from "./UpcomingDates";
+import { localDateKey, upcomingDateKeys } from "./UpcomingDates";
 import { PaymentGrid } from "./PaymentGrid";
 import { PortfolioGallery } from "./PortfolioGallery";
 import { PieceSheet } from "./PieceSheet";
@@ -75,6 +75,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [pinnedReference, setPinnedReference] = useState<PortfolioItem | null>(null);
   const [preferredBudget, setPreferredBudget] = useState<string>("");
+  const openerRef = useRef<HTMLButtonElement | null>(null);
 
   const today = localDateKey(new Date());
   const upcoming = useMemo(
@@ -129,7 +130,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
 
   return (
     <main id="top" className="artist-storefront min-h-screen bg-canvas text-bone">
-      <div className="mx-auto w-full max-w-[720px] lg:max-w-[960px]">
+      <div className="mx-auto w-full max-w-[720px] md:max-w-4xl">
         <header className="flex h-[54px] items-center justify-between border-b border-bone/10 px-4">
           <Link
             href="/"
@@ -141,24 +142,29 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           <ShareButton artistName={artist.name} />
         </header>
 
-        <section className="relative aspect-[4/5] w-full overflow-hidden bg-canvas sm:aspect-[4/4.4]">
-          {featured ? (
-            <Image
-              src={featured.imageUrl}
-              alt={`Tattoo work by ${artist.name}`}
-              fill
-              priority
-              sizes="(max-width: 960px) 100vw, 960px"
-              className="object-cover object-[center_22%]"
-            />
-          ) : (
-            <HeroMonogram name={artist.name} />
-          )}
+        <section className="relative md:grid md:grid-cols-[360px_minmax(0,1fr)] md:items-center md:gap-10 md:px-4 md:py-8">
           <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/10 via-canvas/5 to-canvas"
-            aria-hidden
-          />
-          <div className="absolute inset-x-4 bottom-4">
+            data-testid="profile-hero-frame"
+            className="relative aspect-[4/5] w-full overflow-hidden bg-canvas sm:aspect-[4/4.4] md:aspect-[4/5] md:w-[360px] md:max-h-[450px] md:rounded-sm"
+          >
+            {featured ? (
+              <Image
+                src={featured.imageUrl}
+                alt={`Tattoo work by ${artist.name}`}
+                fill
+                priority
+                sizes="(max-width: 767px) 100vw, 360px"
+                className="object-cover object-[center_22%]"
+              />
+            ) : (
+              <HeroMonogram name={artist.name} />
+            )}
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/10 via-canvas/5 to-canvas md:hidden"
+              aria-hidden
+            />
+          </div>
+          <div className="absolute inset-x-4 bottom-4 md:static md:inset-auto">
             {pill && (
               <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-champagne/55 bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-bone">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ADE80]" aria-hidden />
@@ -169,6 +175,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               {artist.name}
             </h1>
             {subtitle && <p className="mt-1 text-[13.5px] font-medium text-[#D9D4CB]">{subtitle}</p>}
+            {artist.bio && (
+              <p className="mt-4 hidden max-w-md text-sm leading-relaxed text-stone md:block">
+                {artist.bio}
+              </p>
+            )}
           </div>
         </section>
 
@@ -213,7 +224,10 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           >
             <PortfolioGallery
               items={artist.portfolio}
-              onInspect={(index) => setSheetIndex(index)}
+              onInspect={(index, opener) => {
+                openerRef.current = opener;
+                setSheetIndex(index);
+              }}
             />
           </div>
 
@@ -223,24 +237,6 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             aria-labelledby="tab-calendar"
             hidden={tab !== "calendar"}
           >
-            <section id="availability" className="mb-10">
-              <h2 className="mb-2 font-serif text-3xl text-bone">Open dates</h2>
-              <p className="mb-6 text-sm text-stone">
-                {city && `${city} · `}Choose a preferred date or send a consultation request.
-              </p>
-              {upcoming.length > 0 ? (
-                <UpcomingDates
-                  dates={upcoming}
-                  selectedDate={null}
-                  onSelect={() => goToBooking()}
-                />
-              ) : (
-                <p className="text-sm text-stone">
-                  No dates currently open. You can still request a consultation with your preferred date.
-                </p>
-              )}
-            </section>
-
             {hasPricing && (
               <section id="pricing" className="mb-10">
                 <h2 className="mb-2 font-serif text-3xl text-bone">What to Expect</h2>
@@ -290,7 +286,6 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
                 setPreferredBudget("");
               }}
               preferredBudget={preferredBudget}
-              hideAvailability
             />
           </div>
 
@@ -333,10 +328,10 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
       </div>
 
       <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-champagne/25 bg-[rgba(12,12,14,0.96)] px-4 pt-3 backdrop-blur-md"
+        className="artist-dock fixed inset-x-0 bottom-0 z-40 border-t border-champagne/25 bg-[rgba(12,12,14,0.96)] px-4 pt-3 backdrop-blur-md"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
       >
-        <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 lg:max-w-[960px]">
+        <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 md:max-w-4xl">
           <div className="min-w-0">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
               Next open
@@ -367,10 +362,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         savedIds={savedIds}
         onToggleSave={toggleSave}
         onBookSimilar={bookSimilar}
+        restoreFocusRef={openerRef}
       />
 
       <footer className="border-t border-bone/10 px-4 py-8 pb-28">
-        <div className="mx-auto flex max-w-[720px] flex-col gap-4 lg:max-w-[960px] md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex max-w-[720px] flex-col gap-4 md:max-w-4xl md:flex-row md:items-center md:justify-between">
           <div>
             <span className="text-lg font-semibold text-bone">{artist.name}</span>
             <Link href="/" className="mt-2 block text-sm text-stone hover:text-bone">
