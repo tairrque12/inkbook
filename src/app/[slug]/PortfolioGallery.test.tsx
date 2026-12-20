@@ -5,30 +5,46 @@ import { PortfolioGallery } from "./PortfolioGallery";
 import type { PortfolioItem } from "@/lib/mock-artists";
 
 const pieces: PortfolioItem[] = [
-  { id: "a", imageUrl: "/a.jpg", title: "Portrait", style: "Realism", cost: 600, durationHours: 7 },
-  { id: "b", imageUrl: "/b.jpg", title: "Florals", style: "Fine detail" },
+  {
+    id: "a",
+    imageUrl: "/a.jpg",
+    title: "Portrait Study",
+    style: "Realism",
+    placement: "Forearm",
+    cost: 600,
+    durationHours: 7,
+  },
+  {
+    id: "b",
+    imageUrl: "/b.jpg",
+    title: "Florals",
+    style: "Fine detail",
+    placement: "Custom",
+  },
 ];
 
 describe("PortfolioGallery", () => {
-  it("shows real project information and filters by actual portfolio style", () => {
-    render(<PortfolioGallery items={pieces}/>);
-    expect(screen.getByText("$600")).toBeVisible();
-    expect(screen.getByText(/7 hours/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Fine detail" }));
-    expect(screen.getByRole("heading", { name: "Florals" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Portrait" })).not.toBeInTheDocument();
+  it("shows a 2-column work grid without per-piece prices", () => {
+    render(<PortfolioGallery items={pieces} onInspect={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Selected Work" })).toBeVisible();
+    expect(screen.getByText(/Tap to inspect or book similar/i)).toBeVisible();
+    expect(screen.getByText("Portrait Study")).toBeVisible();
+    expect(screen.getByText(/Forearm · Realism/)).toBeVisible();
+    expect(screen.getByText("Florals")).toBeVisible();
+    expect(screen.getByText("Fine detail")).toBeVisible();
+    expect(screen.queryByText("$600")).not.toBeInTheDocument();
+    expect(screen.queryByText(/7 hours/)).not.toBeInTheDocument();
   });
 
-  it("opens the selected work rather than inventing project details", () => {
-    const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
-    const original = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
-    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: showModal });
-    render(<PortfolioGallery items={pieces}/>);
-    fireEvent.click(screen.getByRole("button", { name: "View Portrait details" }));
-    expect(showModal).toHaveBeenCalledOnce();
-    expect(screen.getByRole("dialog", { name: "Tattoo details" })).toHaveTextContent("Price shown is for completed work");
-    expect(screen.getByRole("link", { name: /Discuss your tattoo/ })).toHaveAttribute("href", "#book");
-    if (original) Object.defineProperty(HTMLDialogElement.prototype, "showModal", original);
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  it("calls onInspect with the tapped piece index", () => {
+    const onInspect = vi.fn();
+    render(<PortfolioGallery items={pieces} onInspect={onInspect} />);
+    fireEvent.click(screen.getByRole("button", { name: /Inspect Portrait Study/i }));
+    expect(onInspect).toHaveBeenCalledWith(0);
+  });
+
+  it("renders an intentional empty state when there are no photos", () => {
+    render(<PortfolioGallery items={[]} onInspect={vi.fn()} />);
+    expect(screen.getByText(/No portfolio photos yet/i)).toBeVisible();
   });
 });

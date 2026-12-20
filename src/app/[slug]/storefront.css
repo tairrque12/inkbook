@@ -1,18 +1,18 @@
 .artist-storefront {
-  background: #0b0b0b;
-  color: #f5f0e8;
-  --artist-muted: #bcb5aa;
+  background: #0a0a0b;
+  color: #f5f2ec;
+  --artist-muted: #b0aaa0;
 }
 .artist-storefront .text-muted { color: var(--artist-muted); }
 .artist-storefront :is(a, button, input, select, textarea):focus-visible {
-  outline: 2px solid #c9a96e;
+  outline: 2px solid #d4af6a;
   outline-offset: 3px;
 }
-.artist-storefront [id] { scroll-margin-top: 88px; }
+.artist-storefront [id] { scroll-margin-top: 24px; }
 .artist-storefront .artist-heading {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  letter-spacing: -.045em;
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -.02em;
   line-height: 1.06;
 }
 .artist-storefront .artist-primary,
@@ -22,24 +22,23 @@
   align-items: center;
   justify-content: center;
   gap: .75rem;
-  border: 1px solid #c9a96e;
-  border-radius: 3px;
+  border: 1px solid #d4af6a;
+  border-radius: 999px;
   padding: .75rem 1.15rem;
   font-size: .875rem;
   font-weight: 600;
   transition: background .2s, color .2s;
 }
-.artist-storefront .artist-primary { background: #c9a96e; color: #14110b; }
-.artist-storefront .artist-primary:hover { background: #e0c58f; }
-.artist-storefront .artist-secondary { color: #f5f0e8; border-color: #565047; }
-.artist-storefront .artist-secondary:hover { background: #24211b; }
+.artist-storefront .artist-primary { background: #d4af6a; color: #0a0a0b; }
+.artist-storefront .artist-primary:hover { background: #e0be7d; }
+.artist-storefront .artist-secondary { color: #f5f2ec; border-color: #756f66; }
+.artist-storefront .artist-secondary:hover { background: #1b1b1f; }
 .artist-storefront .artist-dialog { max-height: 90dvh; }
-.artist-storefront input::placeholder, .artist-storefront textarea::placeholder { color: #a39b91; }
+.artist-storefront input::placeholder, .artist-storefront textarea::placeholder { color: #9a948a; }
 .artist-storefront :is(input,textarea,select) { font-size: 16px; min-width: 0; }
 @media (max-width: 639px) {
   .artist-storefront { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .artist-storefront .artist-primary { padding-inline: .75rem; }
-  .artist-storefront header .artist-primary { display: none; }
 }
 @media(prefers-reduced-motion: reduce) {
   html:has(.artist-storefront) { scroll-behavior: auto; }

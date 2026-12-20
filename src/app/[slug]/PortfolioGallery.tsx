@@ -1,89 +1,100 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
 import type { PortfolioItem } from "@/lib/mock-artists";
+import { pieceDisplayTitle, pieceSubtitle } from "@/lib/piece-caption";
 
-function PieceDetails({ item }: { item: PortfolioItem }) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-base font-medium text-cream">{item.title || "Tattoo project"}</h3>
-      {(item.style || item.placement) && (
-        <p className="text-sm text-[#C0B9AF]">{[item.style, item.placement].filter(Boolean).join(" · ")}</p>
-      )}
-      {(item.cost !== undefined || item.durationHours !== undefined) && (
-        <p className="text-sm text-[#C0B9AF]">
-          {item.cost !== undefined && <span className="font-semibold text-gold">${item.cost.toLocaleString("en-US")}</span>}
-          {item.cost !== undefined && item.durationHours !== undefined && " · "}
-          {item.durationHours !== undefined && <span>{item.durationHours} hours</span>}
+export function PortfolioGallery({
+  items,
+  onInspect,
+}: {
+  items: PortfolioItem[];
+  onInspect: (index: number) => void;
+}) {
+  if (items.length === 0) {
+    return (
+      <div
+        id="work"
+        data-testid="portfolio-section"
+        className="rounded-xl border border-dashed border-bone/15 bg-elevated px-5 py-12 text-center"
+      >
+        <p className="font-serif text-xl text-bone">No portfolio photos yet</p>
+        <p className="mt-2 text-sm text-stone">
+          Selected work will appear here once the artist uploads pieces.
         </p>
-      )}
-    </div>
-  );
-}
-
-export function PortfolioGallery({ items }: { items: PortfolioItem[] }) {
-  const [style, setStyle] = useState<string | null>(null);
-  const [active, setActive] = useState<PortfolioItem | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const styles = Array.from(new Set(items.map(item => item.style).filter((value): value is string => !!value)));
-  const displayed = style === null ? items : items.filter(item => item.style === style);
-
-  function open(item: PortfolioItem, button: HTMLButtonElement) {
-    opener.current = button;
-    setActive(item);
-
-  }
-
-  useEffect(() => {
-    if (active && !dialog.current?.open) dialog.current?.showModal();
-  }, [active]);
-
-  function close() {
-    dialog.current?.close();
+      </div>
+    );
   }
 
   return (
-    <>
-      {styles.length > 1 && <div className="mb-7 flex flex-wrap gap-2" aria-label="Filter tattoo styles">
-        {[null, ...styles].map(value => (
-          <button key={value ?? "all"} type="button" aria-pressed={style === value} onClick={() => setStyle(value)}
-            className={`min-h-11 rounded-full border px-5 text-sm transition-colors ${style === value ? "border-gold bg-gold text-black" : "border-white/20 text-[#C0B9AF] hover:border-gold"}`}>
-            {value || "All work"}
-          </button>
-        ))}
-      </div>}
-      <div className="grid grid-cols-1 gap-x-5 gap-y-9 min-[420px]:grid-cols-2 lg:grid-cols-3">
-        {displayed.map(item => (
-          <article key={item.id}>
-            <button type="button" onClick={e => open(item, e.currentTarget)} aria-label={`View ${item.title || "tattoo project"} details`}
-              className="group relative mb-4 block aspect-[4/5] w-full overflow-hidden rounded-sm bg-[#202020] text-left">
-              <Image src={item.imageUrl} alt={item.title || "Tattoo portfolio piece"} fill
-                sizes="(max-width: 419px) 100vw, (max-width: 1023px) 50vw, 33vw"
-                className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"/>
-              <span className="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-2 text-xs font-medium text-white">View details ↗</span>
-            </button>
-            <PieceDetails item={item}/>
-          </article>
-        ))}
+    <section id="work" data-testid="portfolio-section">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-serif text-[19px] font-medium text-bone">Selected Work</h2>
+        <span className="text-[11.5px] text-stone">Tap to inspect or book similar</span>
       </div>
-      <dialog ref={dialog} aria-label="Tattoo details" onClose={() => {setActive(null); opener.current?.focus();}}
-        onClick={event => {if (event.target === event.currentTarget) close();}}
-        className="artist-dialog w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-md border border-white/15 bg-[#161616] p-0 text-cream backdrop:bg-black/85">
-        {active && <div className="relative grid md:grid-cols-2">
-          <button type="button" onClick={close} aria-label="Close tattoo details" className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/80 text-2xl">×</button>
-          <div className="relative min-h-[300px] bg-black md:min-h-[480px]">
-            <Image src={active.imageUrl} alt={active.title || "Tattoo portfolio piece"} fill sizes="(max-width: 767px) 90vw, 450px" className="object-contain"/>
-          </div>
-          <div className="flex flex-col justify-center gap-5 p-6 md:p-10">
-            <PieceDetails item={active}/>
-            {active.cost !== undefined && <p className="text-sm leading-relaxed text-[#C0B9AF]">Price shown is for completed work. Your project will be individually quoted.</p>}
-            <a href="#book" onClick={close} className="artist-primary">Discuss your tattoo ↗</a>
-          </div>
-        </div>}
-      </dialog>
-      {items.some(item => item.cost !== undefined) && <p className="mt-8 text-sm leading-relaxed text-[#C0B9AF]">Prices shown are final settled amounts for completed work. Estimates vary by complexity and revision rounds.</p>}
-    </>
+      <div className="grid grid-cols-2 gap-2.5">
+        {items.map((item, index) => {
+          const title = pieceDisplayTitle(item);
+          const subtitle = pieceSubtitle(item);
+          const label = title ? `Inspect ${title}` : `Inspect portfolio piece ${index + 1}`;
+          const isLastOdd = items.length % 2 === 1 && index === items.length - 1;
+
+          return (
+            <article
+              key={item.id}
+              className={`overflow-hidden rounded-xl border border-bone/10 bg-elevated ${
+                isLastOdd ? "col-span-2 grid grid-cols-[140px_1fr] items-center" : ""
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onInspect(index)}
+                aria-label={label}
+                className="group block w-full text-left"
+              >
+                <span
+                  className={`relative block overflow-hidden bg-[#101012] ${
+                    isLastOdd ? "aspect-[4/4.2] h-full min-h-[140px]" : "aspect-[4/5]"
+                  }`}
+                >
+                  <Image
+                    src={item.imageUrl}
+                    alt={title || "Tattoo portfolio piece"}
+                    fill
+                    sizes={isLastOdd ? "(max-width: 640px) 140px, 180px" : "(max-width: 640px) 50vw, 280px"}
+                    className="object-cover object-[center_20%] transition-transform duration-500 motion-safe:group-hover:scale-105"
+                  />
+                  <span
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-canvas/80 text-bone"
+                    aria-hidden
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                    </svg>
+                  </span>
+                </span>
+                <span className={`block ${isLastOdd ? "px-3.5 py-3.5" : "px-2.5 py-2.5"}`}>
+                  {title && (
+                    <span
+                      className={`block font-semibold leading-snug text-bone ${
+                        isLastOdd ? "mb-1.5 text-sm" : "mb-0.5 text-[12.5px]"
+                      }`}
+                    >
+                      {title}
+                    </span>
+                  )}
+                  {subtitle && <span className="block text-[11px] text-stone">{subtitle}</span>}
+                  {isLastOdd && (
+                    <span className="mt-2 inline-block text-xs font-semibold text-champagne">
+                      Inspect or book similar →
+                    </span>
+                  )}
+                </span>
+              </button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }
