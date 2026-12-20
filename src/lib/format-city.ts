@@ -14,17 +14,18 @@ export function formatCityDisplay(city: string): string {
   const cityPart = trimmed.slice(0, commaIdx).trim();
   const regionPart = trimmed.slice(commaIdx + 1).trim();
 
-  if (!cityPart) return titleCaseWords(regionPart);
+  if (!cityPart) return regionPart ? formatRegion(regionPart) : "";
 
   const formattedCity = titleCaseWords(cityPart);
   if (!regionPart) return formattedCity;
 
-  const formattedRegion =
-    /^[A-Za-z]{2}$/.test(regionPart)
-      ? regionPart.toUpperCase()
-      : titleCaseWords(regionPart);
+  return `${formattedCity}, ${formatRegion(regionPart)}`;
+}
 
-  return `${formattedCity}, ${formattedRegion}`;
+function formatRegion(regionPart: string): string {
+  return /^[A-Za-z]{2}$/.test(regionPart)
+    ? regionPart.toUpperCase()
+    : titleCaseWords(regionPart);
 }
 
 function titleCaseWords(value: string): string {
