@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { formatCityDisplay } from "@/lib/format-city";
 
 interface Artist {
   slug: string;
@@ -82,7 +83,9 @@ export function SearchArtists() {
                     <p className="text-cream font-light text-lg group-hover:opacity-80 transition-opacity">
                       {artist.name}
                     </p>
-                    <p className="text-muted text-xs mt-0.5">{artist.location}</p>
+                    <p className="text-muted text-xs mt-0.5">
+                      {formatCityDisplay(artist.location)}
+                    </p>
                   </div>
                   <span className="text-muted text-xs mt-1 shrink-0 group-hover:text-cream transition-colors">
                     →
