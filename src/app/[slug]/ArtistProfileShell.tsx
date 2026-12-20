@@ -10,12 +10,17 @@ import { localDateKey, upcomingDateKeys } from "./UpcomingDates";
 import { PaymentGrid } from "./PaymentGrid";
 import { PortfolioGallery } from "./PortfolioGallery";
 import { PieceSheet } from "./PieceSheet";
-import { BookingSection } from "./BookingSection";
 import { MultiMonthCalendar } from "./MultiMonthCalendar";
 import { PricingDeposits } from "./PricingDeposits";
 import { useLiveAvailability } from "./useLiveAvailability";
+import { BookingDrawer, type BookingDrawerStep } from "./BookingDrawer";
 
 type ProfileTab = "work" | "calendar" | "about";
+
+interface BookingOpenState {
+  step: BookingDrawerStep;
+  flexible?: boolean;
+}
 
 function ShareButton({ artistName }: { artistName: string }) {
   const [copied, setCopied] = useState(false);
@@ -78,8 +83,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [pinnedReference, setPinnedReference] = useState<PortfolioItem | null>(null);
   const [preferredBudget, setPreferredBudget] = useState<string>("");
+  const [selectedTier, setSelectedTier] = useState<PricingTier | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [bookingOpen, setBookingOpen] = useState<BookingOpenState | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const bookTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Live /admin bookings sync — mock availableDates only as pure-offline fallback
   const {
@@ -104,33 +112,34 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const sheetOpen = sheetIndex !== null && artist.portfolio.length > 0;
   const showHero = tab === "work";
 
-  const scrollToBooking = useCallback(() => {
-    requestAnimationFrame(() => {
-      const el = document.getElementById("book");
-      el?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "start",
+  const openBooking = useCallback(
+    (opts?: { step?: BookingDrawerStep; flexible?: boolean }) => {
+      bookTriggerRef.current =
+        (document.activeElement as HTMLButtonElement | null) ?? bookTriggerRef.current;
+      setBookingOpen({
+        step: opts?.step ?? 1,
+        flexible: opts?.flexible ?? false,
       });
-    });
-  }, []);
-
-  const goToBooking = useCallback(() => {
-    setTab("calendar");
-    scrollToBooking();
-  }, [scrollToBooking]);
-
-  const selectDate = useCallback(
-    (date: string) => {
-      setSelectedDate(date);
-      setTab("calendar");
     },
     []
   );
 
-  const requestSelectedDate = useCallback(() => {
+  const goToBooking = useCallback(() => {
+    openBooking({ step: 1 });
+  }, [openBooking]);
+
+  const selectDate = useCallback((date: string) => {
+    setSelectedDate(date);
     setTab("calendar");
-    scrollToBooking();
-  }, [scrollToBooking]);
+  }, []);
+
+  const requestSelectedDate = useCallback(() => {
+    openBooking({ step: 1, flexible: false });
+  }, [openBooking]);
+
+  const requestFlexible = useCallback(() => {
+    openBooking({ step: 1, flexible: true });
+  }, [openBooking]);
 
   function toggleSave(id: string) {
     setSavedIds((prev) => {
@@ -153,13 +162,18 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     setPinnedReference(item);
     toggleSavePersist(item.id);
     const tier = matchPieceTier(item, artist.pricing);
-    if (tier) setPreferredBudget(`${tier.label} · ${tier.price}`);
+    if (tier) {
+      setSelectedTier(tier);
+      setPreferredBudget(`${tier.label} · ${tier.price}`);
+    }
     setSheetIndex(null);
-    goToBooking();
+    openBooking({ step: 1 });
   }
 
   function selectTier(tier: PricingTier) {
+    setSelectedTier(tier);
     setPreferredBudget(`${tier.label} · ${tier.price}`);
+    openBooking({ step: 1 });
   }
 
   // Clear selection if the date disappears from live availability
@@ -326,7 +340,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               openDates={openDates}
               selectedDate={selectedDate}
               onSelectDate={selectDate}
-              onRequestFlexible={requestSelectedDate}
+              onRequestFlexible={requestFlexible}
               syncedLive={syncedLive}
               loading={availabilityLoading}
               error={availabilityError}
@@ -339,22 +353,6 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
                 preferredBudget ? preferredBudget.split(" · ")[0] : null
               }
               onSelectTier={selectTier}
-            />
-
-            <BookingSection
-              availableDates={openDates}
-              artistName={artist.name}
-              location={artist.location}
-              slug={artist.slug}
-              pinnedReference={pinnedReference}
-              onClearPinned={() => {
-                setPinnedReference(null);
-                setPreferredBudget("");
-              }}
-              preferredBudget={preferredBudget}
-              preferredDate={selectedDate}
-              onPreferredDateChange={setSelectedDate}
-              hideAvailability
             />
           </div>
 
@@ -403,24 +401,25 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 md:max-w-4xl">
           <div className="min-w-0">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
-              {selectedDate ? "Selected date" : "Next open"}
+              {selectedDate ? "Selected" : "Next open"}
             </p>
             <p className="truncate text-sm font-semibold text-bone">
               {selectedDate
-                ? formatNextOpenDate(selectedDate)
+                ? `${formatNextOpenDate(selectedDate)} selected`
                 : nextOpen
                   ? formatNextOpenDate(nextOpen)
                   : "Request a date"}
             </p>
           </div>
           <button
+            ref={bookTriggerRef}
             type="button"
             onClick={selectedDate ? requestSelectedDate : goToBooking}
             className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-champagne px-5 text-sm font-bold text-canvas"
           >
             {selectedDate ? (
               <>
-                Request this date <span aria-hidden>→</span>
+                Continue to Scope &amp; Estimate <span aria-hidden>→</span>
               </>
             ) : (
               `Book with ${artist.name}`
@@ -442,6 +441,36 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         onToggleSave={toggleSave}
         onBookSimilar={bookSimilar}
         restoreFocusRef={openerRef}
+      />
+
+      <BookingDrawer
+        open={bookingOpen !== null}
+        onClose={() => setBookingOpen(null)}
+        artistName={artist.name}
+        artistSlug={artist.slug}
+        location={artist.location}
+        pricing={artist.pricing}
+        openDates={openDates}
+        syncedLive={syncedLive}
+        availabilityLoading={availabilityLoading}
+        availabilityError={availabilityError}
+        pinnedReference={pinnedReference}
+        onClearPinned={() => {
+          setPinnedReference(null);
+          setPreferredBudget("");
+          setSelectedTier(null);
+        }}
+        onChangePinned={() => {
+          setBookingOpen(null);
+          setTab("work");
+        }}
+        initialStep={1}
+        initialFlexible={bookingOpen?.flexible ?? false}
+        initialTier={selectedTier}
+        initialDate={selectedDate}
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
+        restoreFocusRef={bookTriggerRef}
       />
 
       <footer className="border-t border-bone/10 px-4 py-8 pb-32">

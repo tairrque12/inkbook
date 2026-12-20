@@ -97,15 +97,14 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     const openDay = page.getByRole("button", { name: /2026-12-22/i });
     if (await openDay.count()) {
       await openDay.click();
-      await expect(page.getByLabel("Preferred Date")).toHaveValue("2026-12-22");
-      await expect(page.getByText(/SELECTED DATE/i)).toBeVisible();
-      await expect(page.getByRole("button", { name: /Request this date/i })).toBeVisible();
+      await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
+      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
     } else {
       // Live admin slots may differ — select any open day in the grid
       const anyOpen = page.locator('[data-testid="calendar-grid"] button').first();
       if (await anyOpen.count()) {
         await anyOpen.click();
-        await expect(page.getByLabel("Preferred Date")).not.toHaveValue("");
+        await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
       }
     }
 
@@ -135,7 +134,7 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     const openDay = page.getByRole("button", { name: /2026-12-22/i });
     if (await openDay.count()) {
       await openDay.click();
-      await expect(page.getByRole("button", { name: /Request this date/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
     }
 
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -158,7 +157,7 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
   });
 
-  test("Next Month Preview selection prefills Preferred Date", async ({ page }) => {
+  test("Next Month Preview selection updates dock Selected date", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/miguel");
     await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
@@ -166,14 +165,9 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
 
     const previewBtn = page.getByTestId("next-month-preview").getByRole("button").first();
     if (await previewBtn.count()) {
-      const label = await previewBtn.getAttribute("aria-label");
       await previewBtn.click();
-      if (label?.match(/Select (\d{4}-\d{2}-\d{2})/)) {
-        const date = RegExp.$1;
-        await expect(page.getByLabel("Preferred Date")).toHaveValue(date);
-      } else {
-        await expect(page.getByLabel("Preferred Date")).not.toHaveValue("");
-      }
+      await expect(page.getByText(/\d+ selected/i)).toBeVisible();
+      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
     }
 
     // Ensure mock fallback dates are never injected as extras when live empty —

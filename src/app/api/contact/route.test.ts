@@ -49,6 +49,9 @@ function contactRequest(body: unknown) {
   });
 }
 
+const goodRef =
+  "https://example.supabase.co/storage/v1/object/public/portfolio/consultation-refs/miguel/abc.jpg";
+
 const baseBody = {
   name: "Client Example",
   email: "client@example.test",
@@ -133,10 +136,94 @@ describe("POST /api/contact", () => {
       data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
       error: null,
     });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const { POST } = await loadRoute();
     const res = await POST(contactRequest({ ...baseBody, artistSlug: "ada-ink" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
     expect(emailsSend).not.toHaveBeenCalled();
+    const logged = JSON.stringify(logSpy.mock.calls);
+    expect(logged).not.toContain("client@example.test");
+    expect(logged).not.toContain("555-0100");
+    expect(logged).toContain("ada-ink");
+    logSpy.mockRestore();
+  });
+
+  it("HTML-escapes XSS payloads in the Resend HTML body", async () => {
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(
+      contactRequest({
+        ...baseBody,
+        artistSlug: "ada-ink",
+        name: `<script>alert(1)</script>`,
+        idea: `<img onerror=alert(1) src=x>`,
+        message: `<b>hi</b>`,
+        placement: `Forearm<script>`,
+        sessionTier: `Full Day`,
+      })
+    );
+    expect(res.status).toBe(200);
+    const html = emailsSend.mock.calls[0][0].html as string;
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&lt;img onerror=alert(1) src=x&gt;");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("Forearm");
+    expect(html).toContain("Full Day");
+  });
+
+  it("accepts placement, sessionTier, flexibleDates, pinnedReference, and referenceUrls", async () => {
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(
+      contactRequest({
+        ...baseBody,
+        artistSlug: "ada-ink",
+        placement: "Forearm",
+        sessionTier: "Full Day · $800–$1,000",
+        flexibleDates: true,
+        pinnedReference: {
+          title: "Lion",
+          imageUrl: "/portfolio/a.jpg",
+        },
+        referenceUrls: [goodRef],
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(createConsultation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        placement: "Forearm",
+        budget: "Full Day · $800–$1,000",
+        referenceImageUrls: [goodRef],
+        message: expect.stringMatching(/Flexible dates/i),
+      })
+    );
+    const html = emailsSend.mock.calls[0][0].html as string;
+    expect(html).toContain("Flexible dates");
+    expect(html).toContain(goodRef);
+    expect(html).toContain("Lion");
+  });
+
+  it("rejects arbitrary non-Supabase referenceUrls", async () => {
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(
+      contactRequest({
+        ...baseBody,
+        artistSlug: "ada-ink",
+        referenceUrls: ["https://evil.test/steal.jpg"],
+      })
+    );
+    expect(res.status).toBe(400);
+    expect(createConsultation).not.toHaveBeenCalled();
   });
 });
