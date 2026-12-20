@@ -77,6 +77,7 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/miguel");
     await page.waitForSelector('h1:text-is("Miguel")');
+    await expect(page.getByRole("heading", { name: "Open Calendar" })).toBeHidden();
 
     await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
     await expect(page.getByTestId("multi-month-calendar")).toBeVisible();

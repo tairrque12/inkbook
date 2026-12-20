@@ -79,12 +79,7 @@ export function MultiMonthCalendar({
   }, [months, activeIndex]);
 
   const laterMonths = months.slice(2);
-  const planningLabel = laterMonths
-    .map((m) => {
-      const short = m.label.replace(" '", " '");
-      return short;
-    })
-    .join(" or ");
+  const planningLabel = laterMonths.map((m) => m.label).join(" or ");
 
   const firstDow = new Date(active.year, active.month, 1).getDay();
   const daysInMonth = new Date(active.year, active.month + 1, 0).getDate();

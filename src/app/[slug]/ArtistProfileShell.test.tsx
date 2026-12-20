@@ -132,6 +132,7 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByText(/Austin, TX · Realism/i)).toBeVisible();
     expect(screen.getByText(/Books Open · 2 dates/i)).toBeVisible();
     expect(screen.getByRole("tab", { name: /Work \(1\)/i })).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("panel-calendar")).toHaveAttribute("hidden");
     expect(screen.getByRole("button", { name: /Book with Miguel/i })).toBeVisible();
     expect(screen.getByText(/NEXT OPEN/i)).toBeVisible();
     expect(screen.getByText("Tue, Dec 22")).toBeVisible();

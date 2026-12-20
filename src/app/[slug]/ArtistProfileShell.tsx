@@ -318,8 +318,9 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             id="panel-calendar"
             aria-labelledby="tab-calendar"
             hidden={tab !== "calendar"}
-            className="flex flex-col gap-4"
           >
+            {/* Keep flex off the hidden panel — Tailwind .flex overrides [hidden]. */}
+            <div className="flex flex-col gap-4">
             <MultiMonthCalendar
               artistName={artist.name}
               location={artist.location}
@@ -356,6 +357,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               onPreferredDateChange={setSelectedDate}
               hideAvailability
             />
+            </div>
           </div>
 
           <div
