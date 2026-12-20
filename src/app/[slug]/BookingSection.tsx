@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { validateImageFiles, MAX_IMAGES } from "@/lib/image-utils";
+import { UpcomingDates, localDateKey, upcomingDateKeys } from "./UpcomingDates";
 
 interface AvailableSlot {
   id: string;
@@ -43,7 +44,7 @@ function AvailabilityCalendar({
 
       <div className="grid grid-cols-7 mb-1">
         {DAY_LABELS.map((d) => (
-          <div key={d} className="text-center text-[10px] text-[#3a3a3a] py-1">{d}</div>
+          <div key={d} className="text-center text-[10px] text-[#B0A99E] py-1">{d}</div>
         ))}
       </div>
 
@@ -58,13 +59,13 @@ function AvailabilityCalendar({
           const isOpen   = availableDates.has(dateStr);
           const isChosen = selectedDate === dateStr;
 
-          let cls = "text-[#333] cursor-default";
+          let cls = "text-[#85817B] cursor-default";
           if (isPast) {
-            cls = "text-[#252525] cursor-default";
+            cls = "text-[#85817B] cursor-default";
           } else if (isChosen) {
-            cls = "bg-green-600 text-white cursor-pointer ring-1 ring-green-400";
+            cls = "bg-gold text-black cursor-pointer ring-1 ring-gold";
           } else if (isOpen) {
-            cls = "bg-green-900/70 text-green-300 hover:bg-green-800/60 cursor-pointer";
+            cls = "bg-[#26382D] text-[#C1E2CB] hover:bg-[#344C3D] cursor-pointer";
           }
 
           return (
@@ -74,7 +75,7 @@ function AvailabilityCalendar({
               disabled={!isOpen || isPast}
               aria-label={dateStr}
               aria-pressed={isChosen}
-              className={`aspect-square flex items-center justify-center rounded text-xs min-h-[40px] transition-all select-none ${cls}`}
+              className={`aspect-square flex items-center justify-center rounded text-xs min-h-[44px] transition-all select-none ${cls}`}
             >
               {d}
             </button>
@@ -85,7 +86,9 @@ function AvailabilityCalendar({
   );
 }
 
-export function BookingSection({ availableDates }: { availableDates?: string[] }) {
+export function BookingSection({ availableDates, artistName = "Miguel", location = "Austin, TX", slug = "miguel" }: { availableDates?: string[]; artistName?: string; location?: string; slug?: string }) {
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [slotsLoaded, setSlotsLoaded] = useState(false);
 
@@ -120,20 +123,20 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
       setSlotsLoaded(true);
       return;
     }
-    fetch("/api/availability/miguel")
-      .then((r) => r.json())
+    fetch(`/api/availability/${encodeURIComponent(slug)}`)
+      .then((r) => { if (!r.ok) throw new Error("Availability unavailable"); return r.json(); })
       .then((data: { slots?: AvailableSlot[] }) => {
         setSlots(data.slots ?? []);
         setSlotsLoaded(true);
       })
-      .catch(() => setSlotsLoaded(true));
-  }, [availableDates]);
+      .catch(() => { setAvailabilityError(true); setSlotsLoaded(true); });
+  }, [availableDates, slug]);
 
   useEffect(() => { fetchSlots() }, [fetchSlots]);
 
   function handleRequestDate(date: string) {
     setSelectedDate(date);
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    formRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -211,101 +214,83 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
     }
   }
 
-  const availableDatesSet = new Set(slots.map((s) => s.startsAt.split("T")[0]));
   const now = new Date();
-  const calMonths = [0, 1, 2].map((offset) => {
-    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    return { year: d.getFullYear(), month: d.getMonth() };
-  });
+  const today = localDateKey(now);
+  const upcoming = upcomingDateKeys(slots.map(s => s.startsAt.split("T")[0]), today);
+  const availableDatesSet = new Set(upcoming);
+  const month = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  const lastDate = upcoming[upcoming.length - 1];
+  const lastMonth = lastDate ? new Date(lastDate + "T12:00:00") : now;
+  const maxOffset = Math.max(2, (lastMonth.getFullYear() - now.getFullYear()) * 12 + lastMonth.getMonth() - now.getMonth());
 
   return (
     <div>
-      {/* Availability Calendar */}
-      <section className="border-t border-border py-20 px-6">
-        <div className="max-w-2xl mx-auto">
-          <div data-reveal>
-            <p className="text-xs tracking-[0.2em] uppercase text-muted mb-3">Availability</p>
-            <h2 className="text-3xl font-light text-cream mb-2">Open Dates</h2>
-            <p className="text-muted text-sm mb-8">Austin, TX · Tap a green date to pre-fill the form below.</p>
+      <section id="availability" className="border-t border-white/10 px-5 py-14 sm:px-8 md:py-20">
+        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+          <div>
+            <h2 className="artist-heading mb-3 text-4xl md:text-5xl">Open dates</h2>
+            <p className="mb-8 text-sm text-muted">{location && `${location} · `}Choose a preferred date or send a consultation request.</p>
+            {!slotsLoaded ? <p role="status" className="text-muted">Loading availability…</p> :
+              availabilityError ? <p role="status" className="text-muted">Availability could not be loaded. You can still request a consultation.</p> :
+              upcoming.length ? <UpcomingDates dates={upcoming} selectedDate={selectedDate} onSelect={handleRequestDate}/> :
+              <p className="text-muted">No dates currently open. You can still request a consultation with your preferred date.</p>}
+            {selectedDate && <p className="mt-4 text-sm text-gold" role="status">Preferred date: {selectedDate}</p>}
+            <a href="#book" className="artist-secondary mt-5">Request a consultation ↗</a>
           </div>
-
-          <div data-reveal data-reveal-delay="80">
-          {!slotsLoaded ? (
-            <div className="py-12 text-center">
-              <p className="text-[#444] text-sm">Loading availability…</p>
-            </div>
-          ) : (
-            <>
-              {slots.length === 0 && (
-                <p className="text-[#555] text-xs mb-8">
-                  No dates currently open — fill out the form below with your preferred date.
-                </p>
-              )}
-              {slots.length > 0 && (
-                <div className="flex items-center gap-3 mb-6 text-[10px] text-[#555]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-green-900/70 inline-block" /> Available
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-green-600 inline-block" /> Selected
-                  </span>
-                </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-                {calMonths.map(({ year, month }) => (
-                  <AvailabilityCalendar
-                    key={`${year}-${month}`}
-                    year={year}
-                    month={month}
-                    availableDates={availableDatesSet}
-                    selectedDate={selectedDate}
-                    onSelect={handleRequestDate}
-                  />
-                ))}
+          {slotsLoaded && !availabilityError && upcoming.length > 0 && (
+            <div className="rounded-md border border-white/15 bg-[#161616] p-4 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <button type="button" aria-label="Previous month" disabled={monthOffset === 0} onClick={() => setMonthOffset(n => Math.max(0,n-1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">‹</button>
+                <p className="text-sm font-medium">Browse calendar</p>
+                <button type="button" aria-label="Next month" disabled={monthOffset >= maxOffset} onClick={() => setMonthOffset(n => Math.min(maxOffset,n+1))} className="h-11 w-11 rounded border border-white/20 text-xl disabled:opacity-40">›</button>
               </div>
-            </>
+              <AvailabilityCalendar year={month.getFullYear()} month={month.getMonth()} availableDates={availableDatesSet} selectedDate={selectedDate} onSelect={handleRequestDate}/>
+              <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted">
+                <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-[#26382D] ring-1 ring-[#8DA794]"/> Available</span>
+                <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-gold"/> Selected</span>
+              </div>
+            </div>
           )}
-          </div>
         </div>
       </section>
 
       {/* Booking Form */}
-      <section ref={formRef} className="border-t border-border py-20 px-6 bg-card">
+      <section id="book" ref={formRef} className="border-t border-white/10 py-14 px-5 sm:px-8 md:py-20 bg-[#151412]">
         <div className="max-w-2xl mx-auto">
-          <div data-reveal>
+          <div>
             <p className="text-xs tracking-[0.2em] uppercase text-muted mb-3">Get in touch</p>
-            <h2 className="text-3xl font-light text-cream mb-2">Book a Free Consultation Today!</h2>
+            <h2 className="artist-heading text-4xl md:text-5xl text-cream mb-3">Book a free consultation</h2>
             <p className="text-muted text-sm mb-10">
               Tell me about your idea. I&apos;ll get back to you within 24 hours.
             </p>
           </div>
 
-          <div data-reveal data-reveal-delay="80">
+          <div>
           {submitState === "success" ? (
             <div className="border border-green-800 bg-green-950/30 rounded p-6 text-center">
               <p className="text-green-400 text-lg font-medium mb-1">Request sent.</p>
-              <p className="text-muted text-sm">Miguel will be in touch within 24 hours.</p>
+              <p className="text-muted text-sm">{artistName} will be in touch within 24 hours.</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Full Name *</label>
+                  <label htmlFor="booking-name" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Full Name *</label>
                   <input
                     type="text"
                     required
                     placeholder="Your name"
-                    value={form.name}
+                    id="booking-name" value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Email *</label>
+                  <label htmlFor="booking-email" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Email *</label>
                   <input
                     type="email"
                     required
                     placeholder="you@example.com"
-                    value={form.email}
+                    id="booking-email" value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
                 </div>
@@ -313,20 +298,20 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Phone (optional)</label>
+                  <label htmlFor="booking-phone" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Phone (optional)</label>
                   <input
                     type="tel"
                     placeholder="(555) 000-0000"
-                    value={form.phone}
+                    id="booking-phone" value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Preferred Date</label>
+                  <label htmlFor="booking-date" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Preferred Date</label>
                   <input
                     type="date"
-                    value={selectedDate ?? ""}
-                    min={new Date().toISOString().split("T")[0]}
+                    id="booking-date" value={selectedDate ?? ""}
+                    min={today}
                     onChange={(e) => setSelectedDate(e.target.value || null)}
                     placeholder="Select or enter a date"
                   />
@@ -334,33 +319,33 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
               </div>
 
               <div>
-                <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Tattoo Idea *</label>
+                <label htmlFor="booking-idea" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Tattoo Idea *</label>
                 <textarea
                   required
                   rows={4}
                   placeholder="Describe what you have in mind — subject, style, size, placement…"
-                  value={form.idea}
+                  id="booking-idea" value={form.idea}
                   onChange={(e) => setForm({ ...form, idea: e.target.value })}
                   className="resize-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Budget (optional)</label>
+                <label htmlFor="booking-budget" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Budget (optional)</label>
                 <input
                   type="text"
                   placeholder="e.g. $500, around $1,000, flexible"
-                  value={form.budget}
+                  id="booking-budget" value={form.budget}
                   onChange={(e) => setForm({ ...form, budget: e.target.value })}
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Additional Notes</label>
+                <label htmlFor="booking-message" className="block text-xs text-muted mb-1.5 uppercase tracking-wider">Additional Notes</label>
                 <textarea
                   rows={3}
                   placeholder="Anything else I should know — reference images, scheduling constraints, etc."
-                  value={form.message}
+                  id="booking-message" value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                   className="resize-none"
                 />
@@ -369,7 +354,7 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
               <div>
                 <label className="block text-xs text-muted mb-1.5 uppercase tracking-wider">
                   Reference Images{" "}
-                  <span className="normal-case tracking-normal text-[#555]">
+                  <span className="normal-case tracking-normal text-muted">
                     (optional · up to 3 · JPEG or PNG · 10MB each)
                   </span>
                 </label>
@@ -388,7 +373,7 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
                           type="button"
                           onClick={() => removeImage(i)}
                           aria-label={`Remove image ${i + 1}`}
-                          className="absolute -top-2 -right-2 w-5 h-5 bg-[#333] text-cream rounded-full flex items-center justify-center text-xs leading-none hover:bg-red-800 transition-colors"
+                          className="absolute -top-2 -right-2 w-11 h-11 bg-[#333] text-cream rounded-full flex items-center justify-center text-xs leading-none hover:bg-red-800 transition-colors"
                         >
                           ×
                         </button>
@@ -429,7 +414,7 @@ export function BookingSection({ availableDates }: { availableDates?: string[] }
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 h-14 bg-cream text-black font-semibold text-sm tracking-widest uppercase hover:bg-gold transition-colors disabled:opacity-50"
+                className="artist-primary mt-2 min-h-14 disabled:opacity-50"
               >
                 {submitting ? "Sending…" : "Send Request"}
               </button>
