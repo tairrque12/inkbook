@@ -52,19 +52,11 @@ export function UserNav() {
   }
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-      <Link
-        href="/login"
-        className="h-11 px-2.5 sm:px-3 text-bone text-xs tracking-widest uppercase hover:text-champagne transition-colors flex items-center whitespace-nowrap"
-      >
-        Sign in
-      </Link>
-      <Link
-        href="/signup"
-        className="h-11 px-3 sm:px-5 border border-champagne/40 text-bone text-xs tracking-widest uppercase hover:border-champagne hover:text-champagne transition-colors flex items-center whitespace-nowrap rounded-sm"
-      >
-        Get Started
-      </Link>
-    </div>
+    <Link
+      href="/login"
+      className="inline-flex items-center justify-center min-h-11 px-3 sm:px-5 border border-stone/50 text-bone text-[13px] sm:text-sm font-medium hover:border-champagne hover:text-champagne transition-colors rounded-full whitespace-nowrap"
+    >
+      Sign in
+    </Link>
   );
 }

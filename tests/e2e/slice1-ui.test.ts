@@ -29,17 +29,19 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     expect(hydrationNoise, `Unexpected console errors: ${consoleErrors.join("\n")}`).toEqual([]);
   });
 
-  test("homepage no longer claims Live in 3 clicks; shows 6-step copy", async ({
-    page,
-  }) => {
+  test("homepage shows Option C two-sided hero copy", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Live in 6 quick steps/i
+      /Book real tattoo artists/i
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      /Artists, get booked/i
     );
     await expect(page.locator("body")).not.toContainText("Live in 3 clicks");
+    await expect(page.locator("body")).not.toContainText("Live in 6 quick steps");
   });
 
-  test("signed-out header shows Sign in → /login without horizontal overflow at 375px", async ({
+  test("signed-out header shows Find Artists, For Artists, Sign in without overflow at 375px", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -52,7 +54,16 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     });
 
     await page.goto("/");
-    const signIn = page.getByRole("navigation").getByRole("link", { name: /^sign in$/i });
+    const nav = page.getByRole("navigation", { name: /primary/i });
+    await expect(nav.getByRole("link", { name: /^find artists$/i })).toHaveAttribute(
+      "href",
+      "/artists"
+    );
+    await expect(nav.getByRole("link", { name: /^for artists$/i })).toHaveAttribute(
+      "href",
+      "/tattoo-booking-software"
+    );
+    const signIn = nav.getByRole("link", { name: /^sign in$/i });
     await expect(signIn).toBeVisible();
     await expect(signIn).toHaveAttribute("href", "/login");
 
@@ -73,7 +84,9 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
 
     await page.goto("/");
     await expect(
-      page.getByRole("navigation").getByRole("link", { name: /^sign in$/i })
+      page.getByRole("navigation", { name: /primary/i }).getByRole("link", {
+        name: /^sign in$/i,
+      })
     ).toBeVisible();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const innerWidth = await page.evaluate(() => window.innerWidth);

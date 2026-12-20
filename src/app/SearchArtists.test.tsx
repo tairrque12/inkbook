@@ -100,4 +100,36 @@ describe("SearchArtists", () => {
       screen.queryByRole("heading", { name: /find your/i })
     ).not.toBeInTheDocument();
   });
+
+  it("hero variant shows Option C placeholder, chips, and filters on chip click", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => artists,
+    } as Response);
+
+    render(<SearchArtists variant="hero" showHeading={false} />);
+
+    const input = screen.getByRole("searchbox", { name: /search artists/i });
+    expect(input).toHaveAttribute(
+      "placeholder",
+      "Search Austin, fine line, Miguel..."
+    );
+    expect(screen.getByRole("button", { name: /^search$/i })).toBeInTheDocument();
+
+    // Hero hides the full directory until a query is entered
+    expect(screen.queryByText("Miguel")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Austin, TX$/i }));
+    expect(input).toHaveValue("Austin, TX");
+
+    await waitFor(() => {
+      expect(screen.getByText("Miguel")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Juan")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Realism$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Miguel")).toBeInTheDocument();
+    });
+  });
 });
