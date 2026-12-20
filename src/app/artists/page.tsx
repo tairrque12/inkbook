@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function ArtistsDirectoryPage() {
   return (
-    <main className="bg-black min-h-screen">
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-border">
+    <main className="bg-canvas min-h-screen">
+      <nav className="flex items-center justify-between px-5 sm:px-8 py-4 md:py-5 border-b border-hairline max-w-6xl mx-auto w-full">
         <Link
           href="/"
-          className="text-cream font-semibold tracking-widest text-sm uppercase hover:opacity-70 transition-opacity"
+          className="font-display text-bone text-xl tracking-tight hover:text-champagne transition-colors"
         >
           inkbook
         </Link>

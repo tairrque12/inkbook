@@ -3,18 +3,31 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { formatCityDisplay } from "@/lib/format-city";
+import { ArrowIcon } from "./icons";
 
-interface Artist {
+export interface DirectoryArtist {
   slug: string;
   name: string;
   location: string;
   styles: string[];
   bio: string;
+  thumbnail?: string | null;
+  portfolioCount?: number;
 }
 
-export function SearchArtists() {
+function artistMonogram(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "?";
+  return trimmed.charAt(0).toUpperCase();
+}
+
+export function SearchArtists({
+  showHeading = true,
+}: {
+  showHeading?: boolean;
+}) {
   const [query, setQuery] = useState("");
-  const [all, setAll] = useState<Artist[]>([]);
+  const [all, setAll] = useState<DirectoryArtist[]>([]);
   const [loading, setLoading] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -37,82 +50,129 @@ export function SearchArtists() {
       })
     : all;
 
-  return (
-    <section className="py-24 px-6 md:px-16 border-b border-border">
-      <div className="max-w-5xl mx-auto">
-        <p className="text-xs tracking-[0.2em] uppercase text-muted mb-3">Artists</p>
-        <h2 className="text-3xl md:text-4xl font-light text-cream mb-10">
-          Find your artist.
-        </h2>
+  const content = (
+    <>
+      {showHeading && (
+        <>
+          <p className="text-[10px] tracking-[0.35em] uppercase text-stone mb-3">
+            — Artists
+          </p>
+          <h2 className="font-display text-3xl md:text-4xl text-bone mb-10">
+            Find your <span className="italic text-champagne">artist.</span>
+          </h2>
+        </>
+      )}
 
-        {/* Search input */}
-        <div className="relative mb-10">
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Search by name, city, or style…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent border border-border text-cream placeholder:text-muted px-5 py-4 text-sm focus:border-cream/40 outline-none transition-colors"
-          />
-          {query && (
-            <button
-              onClick={() => setQuery("")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted hover:text-cream transition-colors text-xs"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Results */}
-        {loading ? (
-          <p className="text-muted text-sm">Loading artists…</p>
-        ) : results.length === 0 ? (
-          <p className="text-muted text-sm">No artists found{query ? ` for "${query}"` : ""}.</p>
-        ) : (
-          <div className={`grid grid-cols-1 ${results.length > 1 ? "md:grid-cols-2 lg:grid-cols-3 gap-px bg-border" : ""}`}>
-            {results.map((artist) => (
-              <Link
-                key={artist.slug}
-                href={`/${artist.slug}`}
-                className={`p-6 flex flex-col gap-3 hover:bg-[#0a0a0a] transition-colors group ${results.length > 1 ? "bg-black" : "border border-border"}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-cream font-light text-lg group-hover:opacity-80 transition-opacity">
-                      {artist.name}
-                    </p>
-                    <p className="text-muted text-xs mt-0.5">
-                      {formatCityDisplay(artist.location)}
-                    </p>
-                  </div>
-                  <span className="text-muted text-xs mt-1 shrink-0 group-hover:text-cream transition-colors">
-                    →
-                  </span>
-                </div>
-                {artist.styles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {artist.styles.slice(0, 3).map((s) => (
-                      <span
-                        key={s}
-                        className="text-[10px] tracking-wide text-gold uppercase"
-                      >
-                        {s}
-                      </span>
-                    ))}
-                    {artist.styles.length > 3 && (
-                      <span className="text-[10px] text-muted">
-                        +{artist.styles.length - 3} more
-                      </span>
-                    )}
-                  </div>
-                )}
-              </Link>
-            ))}
-          </div>
+      <div className="relative mb-8">
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder="Search by name, city, or style…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="w-full bg-elevated border border-hairline text-bone placeholder:text-stone px-5 py-4 text-sm focus:border-champagne/40 outline-none transition-colors rounded-sm"
+          aria-label="Search artists"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-stone hover:text-bone transition-colors text-xs min-h-11 min-w-11 flex items-center justify-center"
+            aria-label="Clear search"
+          >
+            ✕
+          </button>
         )}
       </div>
+
+      {loading ? (
+        <p className="text-stone text-sm">Loading artists…</p>
+      ) : results.length === 0 ? (
+        <p className="text-stone text-sm">
+          No artists found{query ? ` for "${query}"` : ""}.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3" role="list">
+          {results.map((artist) => {
+            const hasThumb = Boolean(artist.thumbnail);
+            return (
+              <li key={artist.slug}>
+                <Link
+                  href={`/${artist.slug}`}
+                  className="group flex items-center gap-4 bg-elevated border border-hairline p-3 sm:p-4 hover:border-champagne/40 transition-colors rounded-sm"
+                >
+                  <div className="relative h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] shrink-0 overflow-hidden rounded-sm border border-hairline bg-canvas">
+                    {hasThumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- arbitrary Supabase Storage URLs; avoid next.config remotePatterns
+                      <img
+                        src={artist.thumbnail!}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full flex-col items-center justify-center gap-0.5 bg-elevated"
+                        aria-hidden="true"
+                      >
+                        <span className="font-display text-2xl text-bone/90 leading-none">
+                          {artistMonogram(artist.name)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-bone font-medium text-base truncate group-hover:text-champagne transition-colors">
+                      {artist.name}
+                    </p>
+                    <p className="text-stone text-xs mt-0.5 truncate">
+                      {formatCityDisplay(artist.location)}
+                    </p>
+                    {artist.styles.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {artist.styles.slice(0, 3).map((s) => (
+                          <span
+                            key={s}
+                            className="text-[10px] tracking-wide text-champagne/90 uppercase"
+                          >
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {!hasThumb && (
+                      <p className="text-stone text-xs mt-1.5">
+                        Portfolio coming soon
+                      </p>
+                    )}
+                  </div>
+
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-stone text-xs shrink-0 group-hover:text-champagne transition-colors">
+                    {hasThumb ? (
+                      <>
+                        View page
+                        <ArrowIcon className="w-3 h-3" />
+                      </>
+                    ) : (
+                      <span className="text-stone/80">Portfolio coming soon</span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+
+  if (!showHeading) {
+    return <div className="mt-10">{content}</div>;
+  }
+
+  return (
+    <section className="py-20 md:py-24 px-6 md:px-10 border-b border-hairline">
+      <div className="max-w-5xl mx-auto">{content}</div>
     </section>
   );
 }

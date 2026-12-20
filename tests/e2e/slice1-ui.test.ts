@@ -52,7 +52,7 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     });
 
     await page.goto("/");
-    const signIn = page.getByRole("link", { name: /^sign in$/i });
+    const signIn = page.getByRole("navigation").getByRole("link", { name: /^sign in$/i });
     await expect(signIn).toBeVisible();
     await expect(signIn).toHaveAttribute("href", "/login");
 
@@ -72,7 +72,9 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     });
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /^sign in$/i })).toBeVisible();
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name: /^sign in$/i })
+    ).toBeVisible();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const innerWidth = await page.evaluate(() => window.innerWidth);
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
