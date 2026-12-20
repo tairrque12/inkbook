@@ -161,7 +161,7 @@ export function PieceSheet({
         </div>
 
         <div
-          className="relative mx-3.5 mb-3 aspect-[4/5] max-h-[52dvh] shrink-0 overflow-hidden rounded-2xl bg-[#101012] sm:max-h-[420px]"
+          className="relative mx-3.5 mb-3 aspect-[4/5] max-h-[52dvh] shrink-0 overflow-hidden rounded-2xl bg-[#0A0A0B] sm:max-h-[420px]"
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
@@ -170,7 +170,7 @@ export function PieceSheet({
             alt={title ? `${title} by ${artistName}` : `Tattoo by ${artistName}`}
             fill
             sizes="(max-width: 640px) 100vw, 512px"
-            className="object-cover object-[center_22%]"
+            className="object-contain"
             priority
           />
           {items.length > 1 && (
@@ -225,7 +225,13 @@ export function PieceSheet({
               </div>
             )}
             {deposit && (
-              <div className="rounded-[10px] border border-bone/10 bg-elevated px-3 py-2.5">
+              <div
+                className={`rounded-[10px] border border-bone/10 bg-elevated px-3 py-2.5 ${
+                  // When Placement is absent and we have Style + Session + Deposit (3 cards),
+                  // span Deposit across row 2 so the right slot isn't empty.
+                  !placement && item.style?.trim() && session ? "col-span-2" : ""
+                }`}
+              >
                 <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-stone">
                   Deposit
                 </p>

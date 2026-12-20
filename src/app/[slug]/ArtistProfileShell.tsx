@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
-import type { ArtistProfile, PortfolioItem } from "@/lib/mock-artists";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ArtistProfile, PortfolioItem, PricingTier } from "@/lib/mock-artists";
 import { formatCityDisplay } from "@/lib/format-city";
 import { booksOpenPill, formatNextOpenDate, matchPieceTier } from "@/lib/piece-caption";
 import { localDateKey, upcomingDateKeys } from "./UpcomingDates";
@@ -11,6 +11,9 @@ import { PaymentGrid } from "./PaymentGrid";
 import { PortfolioGallery } from "./PortfolioGallery";
 import { PieceSheet } from "./PieceSheet";
 import { BookingSection } from "./BookingSection";
+import { MultiMonthCalendar } from "./MultiMonthCalendar";
+import { PricingDeposits } from "./PricingDeposits";
+import { useLiveAvailability } from "./useLiveAvailability";
 
 type ProfileTab = "work" | "calendar" | "about";
 
@@ -75,24 +78,33 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [pinnedReference, setPinnedReference] = useState<PortfolioItem | null>(null);
   const [preferredBudget, setPreferredBudget] = useState<string>("");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
 
+  // Live /admin bookings sync — mock availableDates only as pure-offline fallback
+  const {
+    openDates,
+    syncedLive,
+    loading: availabilityLoading,
+    error: availabilityError,
+  } = useLiveAvailability(artist.slug, artist.availableDates);
+
   const today = localDateKey(new Date());
-  const upcoming = useMemo(
-    () => upcomingDateKeys(artist.availableDates ?? [], today),
-    [artist.availableDates, today]
-  );
+  const upcoming = useMemo(() => upcomingDateKeys(openDates, today), [openDates, today]);
   const nextOpen = upcoming[0] ?? null;
   const pill = booksOpenPill(upcoming);
+  const openCountLabel =
+    upcoming.length > 0
+      ? `${upcoming.length} open date${upcoming.length === 1 ? "" : "s"}`
+      : null;
   const city = formatCityDisplay(artist.location);
   const styleLine = artist.styles.slice(0, 2).join(" & ");
   const subtitle = [city, styleLine].filter(Boolean).join(" · ");
   const featured = artist.portfolio[0];
-  const hasPricing = Boolean(artist.pricing?.length);
   const sheetOpen = sheetIndex !== null && artist.portfolio.length > 0;
+  const showHero = tab === "work";
 
-  const goToBooking = useCallback(() => {
-    setTab("calendar");
+  const scrollToBooking = useCallback(() => {
     requestAnimationFrame(() => {
       const el = document.getElementById("book");
       el?.scrollIntoView({
@@ -102,11 +114,37 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     });
   }, []);
 
+  const goToBooking = useCallback(() => {
+    setTab("calendar");
+    scrollToBooking();
+  }, [scrollToBooking]);
+
+  const selectDate = useCallback(
+    (date: string) => {
+      setSelectedDate(date);
+      setTab("calendar");
+    },
+    []
+  );
+
+  const requestSelectedDate = useCallback(() => {
+    setTab("calendar");
+    scrollToBooking();
+  }, [scrollToBooking]);
+
   function toggleSave(id: string) {
     setSavedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSavePersist(id: string) {
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
       return next;
     });
   }
@@ -120,18 +158,24 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     goToBooking();
   }
 
-  function toggleSavePersist(id: string) {
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
+  function selectTier(tier: PricingTier) {
+    setPreferredBudget(`${tier.label} · ${tier.price}`);
   }
+
+  // Clear selection if the date disappears from live availability
+  useEffect(() => {
+    if (selectedDate && upcoming.length > 0 && !upcoming.includes(selectedDate)) {
+      // Keep preferred date even if not in open set (user may request flexible)
+    }
+  }, [selectedDate, upcoming]);
 
   return (
     <main id="top" className="artist-storefront min-h-screen bg-canvas text-bone">
       <div className="mx-auto w-full max-w-[720px] md:max-w-4xl">
-        <header className="flex h-[54px] items-center justify-between border-b border-bone/10 px-4">
+        <header
+          data-testid="profile-topbar"
+          className="relative z-10 flex h-[54px] items-center justify-between border-b border-bone/10 px-4"
+        >
           <Link
             href="/"
             className="inline-flex min-h-11 min-w-11 items-center font-serif text-xl font-medium tracking-tight text-bone"
@@ -142,46 +186,83 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           <ShareButton artistName={artist.name} />
         </header>
 
-        <section className="relative md:grid md:grid-cols-[360px_minmax(0,1fr)] md:items-center md:gap-10 md:px-4 md:py-8">
-          <div
-            data-testid="profile-hero-frame"
-            className="relative aspect-[4/5] w-full overflow-hidden bg-canvas sm:aspect-[4/4.4] md:aspect-[4/5] md:w-[360px] md:max-h-[450px] md:rounded-sm"
-          >
-            {featured ? (
-              <Image
-                src={featured.imageUrl}
-                alt={`Tattoo work by ${artist.name}`}
-                fill
-                priority
-                sizes="(max-width: 767px) 100vw, 360px"
-                className="object-cover object-[center_22%]"
-              />
-            ) : (
-              <HeroMonogram name={artist.name} />
-            )}
+        {showHero ? (
+          <section className="relative md:grid md:grid-cols-[360px_minmax(0,1fr)] md:items-center md:gap-10 md:px-4 md:py-8">
             <div
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/10 via-canvas/5 to-canvas md:hidden"
-              aria-hidden
-            />
-          </div>
-          <div className="absolute inset-x-4 bottom-4 md:static md:inset-auto">
-            {pill && (
-              <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-champagne/55 bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-bone">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ADE80]" aria-hidden />
-                {pill}
+              data-testid="profile-hero-frame"
+              className="relative aspect-[4/5] w-full overflow-hidden bg-canvas sm:aspect-[4/4.4] md:aspect-[4/5] md:w-[360px] md:max-h-[450px] md:rounded-sm"
+            >
+              {featured ? (
+                <Image
+                  src={featured.imageUrl}
+                  alt={`Tattoo work by ${artist.name}`}
+                  fill
+                  priority
+                  sizes="(max-width: 767px) 100vw, 360px"
+                  className="object-cover object-[center_22%]"
+                />
+              ) : (
+                <HeroMonogram name={artist.name} />
+              )}
+              <div
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/10 via-canvas/5 to-canvas md:hidden"
+                aria-hidden
+              />
+            </div>
+            <div className="absolute inset-x-4 bottom-4 md:static md:inset-auto">
+              {pill && (
+                <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-champagne/55 bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-bone">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ADE80]" aria-hidden />
+                  {pill}
+                </div>
+              )}
+              <h1 className="font-serif text-[clamp(2.4rem,8vw,3.4rem)] font-medium leading-[1.02] tracking-tight text-bone">
+                {artist.name}
+              </h1>
+              {subtitle && <p className="mt-1 text-[13.5px] font-medium text-[#D9D4CB]">{subtitle}</p>}
+              {artist.bio && (
+                <p className="mt-4 hidden max-w-md text-sm leading-relaxed text-stone md:block">
+                  {artist.bio}
+                </p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <div
+            data-testid="profile-mini-header"
+            className="flex items-center justify-between gap-3 bg-canvas px-4 py-3"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border-[1.5px] border-champagne bg-[#1B1B1F]">
+                {featured ? (
+                  <Image
+                    src={featured.imageUrl}
+                    alt=""
+                    fill
+                    sizes="44px"
+                    className="object-cover object-[center_20%]"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center font-serif text-lg text-bone">
+                    {artist.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
               </div>
-            )}
-            <h1 className="font-serif text-[clamp(2.4rem,8vw,3.4rem)] font-medium leading-[1.02] tracking-tight text-bone">
-              {artist.name}
-            </h1>
-            {subtitle && <p className="mt-1 text-[13.5px] font-medium text-[#D9D4CB]">{subtitle}</p>}
-            {artist.bio && (
-              <p className="mt-4 hidden max-w-md text-sm leading-relaxed text-stone md:block">
-                {artist.bio}
-              </p>
+              <div className="min-w-0">
+                <p className="truncate font-serif text-xl font-medium leading-tight text-bone">
+                  {artist.name}
+                </p>
+                {subtitle && <p className="truncate text-xs text-stone">{subtitle}</p>}
+              </div>
+            </div>
+            {openCountLabel && (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-champagne/45 bg-elevated px-2.5 py-1.5 text-[11px] font-semibold text-bone">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" aria-hidden />
+                {openCountLabel}
+              </span>
             )}
           </div>
-        </section>
+        )}
 
         <div
           role="tablist"
@@ -215,7 +296,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           ))}
         </div>
 
-        <div className="px-4 pb-28 pt-4">
+        {/* Generous bottom padding so content clears the floating dock */}
+        <div className="px-4 pb-32 pt-4">
           <div
             role="tabpanel"
             id="panel-work"
@@ -236,47 +318,31 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             id="panel-calendar"
             aria-labelledby="tab-calendar"
             hidden={tab !== "calendar"}
+            className="flex flex-col gap-4"
           >
-            {hasPricing && (
-              <section id="pricing" className="mb-10">
-                <h2 className="mb-2 font-serif text-3xl text-bone">What to Expect</h2>
-                <p className="mb-6 text-sm text-stone">
-                  No surprises. Every tier below includes a required deposit to hold your date.
-                </p>
-                <div
-                  className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
-                    artist.pricing!.length >= 4 ? "md:grid-cols-2" : ""
-                  }`}
-                >
-                  {artist.pricing!.map((tier) => (
-                    <div
-                      key={tier.label}
-                      className="flex flex-col gap-2 rounded-xl border border-bone/15 bg-elevated p-4"
-                    >
-                      <p className="text-xs uppercase tracking-widest text-champagne">{tier.label}</p>
-                      <p className="font-serif text-2xl text-bone">{tier.price}</p>
-                      {tier.hours && <p className="text-xs text-stone">{tier.hours}</p>}
-                      {tier.deposit && (
-                        <p className="border-t border-bone/10 pt-2 text-xs text-stone">
-                          {tier.deposit} deposit to book
-                        </p>
-                      )}
-                      {tier.description && (
-                        <p className="text-sm leading-relaxed text-stone">{tier.description}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-5 text-xs text-stone">
-                  All prices are estimates. Final cost depends on complexity, detail level, and placement.
-                  Deposits are applied to the total cost of your tattoo.
-                </p>
-                {artist.slug === "miguel" && <PaymentGrid />}
-              </section>
-            )}
+            <MultiMonthCalendar
+              artistName={artist.name}
+              location={artist.location}
+              openDates={openDates}
+              selectedDate={selectedDate}
+              onSelectDate={selectDate}
+              onRequestFlexible={requestSelectedDate}
+              syncedLive={syncedLive}
+              loading={availabilityLoading}
+              error={availabilityError}
+            />
+
+            <PricingDeposits
+              artistName={artist.name}
+              pricing={artist.pricing}
+              selectedTierLabel={
+                preferredBudget ? preferredBudget.split(" · ")[0] : null
+              }
+              onSelectTier={selectTier}
+            />
 
             <BookingSection
-              availableDates={artist.availableDates}
+              availableDates={openDates}
               artistName={artist.name}
               location={artist.location}
               slug={artist.slug}
@@ -286,6 +352,9 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
                 setPreferredBudget("");
               }}
               preferredBudget={preferredBudget}
+              preferredDate={selectedDate}
+              onPreferredDateChange={setSelectedDate}
+              hideAvailability
             />
           </div>
 
@@ -334,18 +403,28 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 md:max-w-4xl">
           <div className="min-w-0">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
-              Next open
+              {selectedDate ? "Selected date" : "Next open"}
             </p>
             <p className="truncate text-sm font-semibold text-bone">
-              {nextOpen ? formatNextOpenDate(nextOpen) : "Request a date"}
+              {selectedDate
+                ? formatNextOpenDate(selectedDate)
+                : nextOpen
+                  ? formatNextOpenDate(nextOpen)
+                  : "Request a date"}
             </p>
           </div>
           <button
             type="button"
-            onClick={goToBooking}
+            onClick={selectedDate ? requestSelectedDate : goToBooking}
             className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-champagne px-5 text-sm font-bold text-canvas"
           >
-            Book with {artist.name}
+            {selectedDate ? (
+              <>
+                Request this date <span aria-hidden>→</span>
+              </>
+            ) : (
+              `Book with ${artist.name}`
+            )}
           </button>
         </div>
       </div>
@@ -365,7 +444,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         restoreFocusRef={openerRef}
       />
 
-      <footer className="border-t border-bone/10 px-4 py-8 pb-28">
+      <footer className="border-t border-bone/10 px-4 py-8 pb-32">
         <div className="mx-auto flex max-w-[720px] flex-col gap-4 md:max-w-4xl md:flex-row md:items-center md:justify-between">
           <div>
             <span className="text-lg font-semibold text-bone">{artist.name}</span>

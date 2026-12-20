@@ -92,7 +92,7 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
   }
 
   const now = new Date();
-  const calMonths = [0, 1, 2].map((offset) => {
+  const calMonths = [0, 1, 2, 3].map((offset) => {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     return { year: d.getFullYear(), month: d.getMonth() };
   });
@@ -242,8 +242,8 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
         </p>
       )}
 
-      {/* 3-month calendar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+      {/* 4-month calendar — matches client MultiMonthCalendar window */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
         {calMonths.map(({ year, month }) => (
           <CalendarMonth
             key={`${year}-${month}`}

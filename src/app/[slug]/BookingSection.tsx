@@ -97,6 +97,8 @@ export function BookingSection({
   pinnedReference = null,
   onClearPinned,
   preferredBudget,
+  preferredDate,
+  onPreferredDateChange,
   hideAvailability = false,
 }: {
   availableDates?: string[];
@@ -106,6 +108,9 @@ export function BookingSection({
   pinnedReference?: PortfolioItem | null;
   onClearPinned?: () => void;
   preferredBudget?: string;
+  /** Controlled preferred date (from MultiMonthCalendar selection). */
+  preferredDate?: string | null;
+  onPreferredDateChange?: (date: string | null) => void;
   hideAvailability?: boolean;
 }) {
   const [monthOffset, setMonthOffset] = useState(0);
@@ -113,7 +118,9 @@ export function BookingSection({
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [slotsLoaded, setSlotsLoaded] = useState(false);
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [internalSelectedDate, setInternalSelectedDate] = useState<string | null>(null);
+  const selectedDate = preferredDate !== undefined ? preferredDate : internalSelectedDate;
+  const setSelectedDate = onPreferredDateChange ?? setInternalSelectedDate;
 
   const [form, setForm] = useState({
     name: "",
@@ -133,6 +140,8 @@ export function BookingSection({
   const formRef = useRef<HTMLElement>(null);
 
   const fetchSlots = useCallback(() => {
+    // When the profile shell already resolved live/mock dates, use them for the
+    // legacy inline calendar (hideAvailability skips rendering it entirely).
     if (availableDates !== undefined) {
       const synthetic: AvailableSlot[] = availableDates.map((d) => ({
         id: d,
@@ -144,16 +153,30 @@ export function BookingSection({
       setSlotsLoaded(true);
       return;
     }
+    // Standalone usage: always hit the live slots API (same source as /admin).
     fetch(`/api/availability/${encodeURIComponent(slug)}`)
       .then((r) => { if (!r.ok) throw new Error("Availability unavailable"); return r.json(); })
-      .then((data: { slots?: AvailableSlot[] }) => {
+      .then((data: { slots?: AvailableSlot[]; live?: boolean }) => {
+        // If live is explicitly false, treat as unreachable rather than empty admin calendar
+        if (data.live === false) {
+          setAvailabilityError(true);
+          setSlots([]);
+          setSlotsLoaded(true);
+          return;
+        }
         setSlots(data.slots ?? []);
         setSlotsLoaded(true);
       })
       .catch(() => { setAvailabilityError(true); setSlotsLoaded(true); });
   }, [availableDates, slug]);
 
-  useEffect(() => { fetchSlots() }, [fetchSlots]);
+  useEffect(() => {
+    if (hideAvailability) {
+      setSlotsLoaded(true);
+      return;
+    }
+    fetchSlots();
+  }, [fetchSlots, hideAvailability]);
 
   useEffect(() => {
     if (preferredBudget) {

@@ -23,7 +23,9 @@ export async function GET(
     const db = getSupabase()
     const service = new SlotService(db as never)
     const slots = await service.listAvailable(slug)
+    // live: true = bookings/slot source succeeded (may be empty — do not mask with mock).
     return Response.json({
+      live: true,
       slots: slots.map(s => ({
         id: s.id,
         startsAt: s.startsAt,
@@ -33,6 +35,7 @@ export async function GET(
     })
   } catch (err) {
     console.error('[availability] Error fetching slots:', err)
-    return Response.json({ slots: [] })
+    // live: false = unreachable / misconfigured — clients may fall back to pure-mock offline dates.
+    return Response.json({ live: false, slots: [] })
   }
 }
