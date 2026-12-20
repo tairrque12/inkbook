@@ -103,7 +103,15 @@ describe("seo helpers", () => {
     expect(urls).toContain(`${CANONICAL_ORIGIN}/tattoo-booking-software`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/signup`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/miguel`);
-    expect(urls.every((u) => u.startsWith(CANONICAL_ORIGIN))).toBe(true);
+    expect(
+      urls.every((u) => {
+        try {
+          return new URL(u).origin === CANONICAL_ORIGIN;
+        } catch {
+          return false;
+        }
+      })
+    ).toBe(true);
     expect(new Set(urls).size).toBe(urls.length);
   });
 });

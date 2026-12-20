@@ -15,6 +15,14 @@ describe("sitemap.ts", () => {
         "https://ink-book.com/miguel",
       ])
     );
-    expect(urls.every((u) => u.startsWith("https://ink-book.com"))).toBe(true);
+    expect(
+      urls.every((u) => {
+        try {
+          return new URL(u).origin === "https://ink-book.com";
+        } catch {
+          return false;
+        }
+      })
+    ).toBe(true);
   });
 });
