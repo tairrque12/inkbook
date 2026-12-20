@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import sitemap from "./sitemap";
+import sitemap, { dynamic } from "./sitemap";
 
 describe("sitemap.ts", () => {
+  it("is generated at request time so newly public artists are not frozen at build", () => {
+    expect(dynamic).toBe("force-dynamic");
+  });
+
   it("returns canonical ink-book.com URLs for static routes and mock artists", async () => {
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
