@@ -3,6 +3,10 @@ import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { getArtist, type ArtistProfile, type PricingTier, type PortfolioItem } from "@/lib/mock-artists";
 import { buildArtistMetadata } from "@/lib/artist-metadata";
+import {
+  buildArtistProfileJsonLd,
+  serializeJsonLd,
+} from "@/lib/structured-data";
 import { ArtistProfileShell } from "./ArtistProfileShell";
 import "./storefront.css";
 
@@ -64,5 +68,15 @@ export default async function ArtistPage({
 
   if (!artist) notFound();
 
-  return <ArtistProfileShell artist={artist} />;
+  const jsonLd = serializeJsonLd(buildArtistProfileJsonLd(artist));
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
+      <ArtistProfileShell artist={artist} />
+    </>
+  );
 }

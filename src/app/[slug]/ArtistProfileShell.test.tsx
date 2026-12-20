@@ -162,6 +162,15 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByText("Tue, Dec 22")).toBeVisible();
   });
 
+  it("renders viral artist-acquisition footer linking to tattoo booking software", () => {
+    render(<ArtistProfileShell artist={artist} />);
+    const viral = screen.getByRole("link", {
+      name: /Tattoo artist\? Claim your free ink-book\.com link/i,
+    });
+    expect(viral).toHaveAttribute("href", "/tattoo-booking-software");
+    expect(viral.className).toMatch(/min-h-11/);
+  });
+
   it("opens BookingDrawer from floating Book CTA", () => {
     render(<ArtistProfileShell artist={artist} />);
     fireEvent.click(screen.getByRole("button", { name: /Book with Miguel/i }));
