@@ -93,6 +93,58 @@ describe("PieceSheet", () => {
     expect(screen.queryByText("TYPICAL SESSION")).not.toBeInTheDocument();
   });
 
+  it("uses object-contain on canvas background so tall pieces never crop", () => {
+    const { container } = render(
+      <PieceSheet
+        items={items}
+        index={0}
+        open
+        onClose={vi.fn()}
+        onIndexChange={vi.fn()}
+        artistName="Miguel"
+        location="Austin, TX"
+        pricing={tiers}
+        savedIds={new Set()}
+        onToggleSave={vi.fn()}
+        onBookSimilar={vi.fn()}
+      />
+    );
+    const img = container.querySelector("img");
+    expect(img?.className ?? "").toMatch(/object-contain/);
+    expect(container.innerHTML).toMatch(/bg-\[#0A0A0B\]/);
+  });
+
+  it("spans Deposit across row 2 when Placement is absent (3-card grid)", () => {
+    const noPlacement: typeof items = [
+      {
+        id: "c",
+        imageUrl: "/c.jpg",
+        title: "Sleeve Study",
+        style: "Realism",
+        placement: "Custom",
+        durationHours: 7,
+      },
+    ];
+    render(
+      <PieceSheet
+        items={noPlacement}
+        index={0}
+        open
+        onClose={vi.fn()}
+        onIndexChange={vi.fn()}
+        artistName="Miguel"
+        location="Austin, TX"
+        pricing={tiers}
+        savedIds={new Set()}
+        onToggleSave={vi.fn()}
+        onBookSimilar={vi.fn()}
+      />
+    );
+    expect(screen.queryByText("PLACEMENT")).not.toBeInTheDocument();
+    const depositCard = screen.getByText("Deposit").parentElement;
+    expect(depositCard?.className ?? "").toMatch(/col-span-2/);
+  });
+
   it("navigates with arrows and books a piece like this", () => {
     const onIndexChange = vi.fn();
     const onBookSimilar = vi.fn();

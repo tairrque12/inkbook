@@ -370,9 +370,9 @@ export function AdminDashboard({ slug }: { slug: string; artistName?: string }) 
     router.refresh()
   }
 
-  // 3 months starting from today
+  // 4 months starting from today — matches client MultiMonthCalendar window
   const now = new Date()
-  const months = [0, 1, 2].map(offset => {
+  const months = [0, 1, 2, 3].map(offset => {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1)
     return { year: d.getFullYear(), month: d.getMonth() }
   })
@@ -461,8 +461,8 @@ export function AdminDashboard({ slug }: { slug: string; artistName?: string }) 
             </div>
           </div>
 
-          {/* 3 months */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+          {/* 4 months — same rolling window clients see on /[slug] */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {months.map(({ year, month }) => (
               <MonthCalendar
                 key={`${year}-${month}`}

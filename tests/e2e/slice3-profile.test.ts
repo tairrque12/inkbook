@@ -158,16 +158,32 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // Deterministic live slots for calendar regression (same source as /admin)
+    await page.route("**/api/availability/miguel", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          live: true,
+          slots: ["2026-12-22", "2026-12-28", "2027-01-05", "2027-01-06"].map((d, i) => ({
+            id: `s3-${i}`,
+            startsAt: `${d}T10:00:00.000Z`,
+            endsAt: `${d}T18:00:00.000Z`,
+            slotType: "full_day",
+          })),
+        }),
+      });
+    });
     await page.goto("/miguel");
     await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
-    await expect(page.getByRole("heading", { name: "Open dates" })).toBeVisible();
-    await expect(page.getByText("Browse calendar")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Open Calendar" })).toBeVisible();
+    await expect(page.getByTestId("calendar-grid")).toBeVisible();
 
-    await page.getByText("Browse calendar").scrollIntoViewIfNeeded();
+    await page.getByTestId("calendar-grid").scrollIntoViewIfNeeded();
     const calShot = await capture(page, "miguel-calendar-390.png");
     expect(calShot.scrollWidth).toBeLessThanOrEqual(calShot.innerWidth);
 
-    const openDay = page.getByRole("button", { name: "2026-12-22", exact: true });
+    const openDay = page.getByRole("button", { name: /2026-12-22/i });
     await expect(openDay).toBeVisible();
     await openDay.click();
     await expect(page.getByLabel("Preferred Date")).toHaveValue("2026-12-22");

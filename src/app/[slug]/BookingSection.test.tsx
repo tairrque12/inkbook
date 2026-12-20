@@ -57,6 +57,19 @@ describe("storefront availability and consultation", () => {
     expect(screen.getByLabelText("Budget (optional)")).toHaveValue("Full Day · $800–$1,000");
   });
 
+  it("accepts a controlled preferredDate from MultiMonthCalendar selection", () => {
+    render(
+      <BookingSection
+        availableDates={[]}
+        slug="miguel"
+        hideAvailability
+        preferredDate="2026-12-22"
+        onPreferredDateChange={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText("Preferred Date")).toHaveValue("2026-12-22");
+  });
+
   it("includes the pinned portfolio title and image URL in the consultation message", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
