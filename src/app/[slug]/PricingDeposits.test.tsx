@@ -49,7 +49,7 @@ describe("PricingDeposits", () => {
     expect(screen.getByTestId("deposit-trust-box")).toBeVisible();
   });
 
-  it("pre-selects a tier into BookingSection via callback", () => {
+  it("pre-selects a tier into the booking flow via callback", () => {
     const onSelect = vi.fn();
     render(
       <PricingDeposits

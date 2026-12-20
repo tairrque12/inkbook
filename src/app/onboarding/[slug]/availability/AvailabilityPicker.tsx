@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getPendingPortfolioFiles, clearPendingPortfolioFiles } from "@/lib/onboarding-store";
+import {
+  getPendingPortfolioFiles,
+  clearPendingPortfolioFiles,
+  getPendingSignupPassword,
+  clearPendingSignupPassword,
+} from "@/lib/onboarding-store";
 
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
@@ -101,24 +106,25 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
     setSaving(true);
     setError("");
 
-    // 1. Read all pending data from sessionStorage
+    // 1. Read pending data — password is memory-only (never sessionStorage)
     const signupRaw = sessionStorage.getItem("inkbook_signup");
     const profileRaw = sessionStorage.getItem("inkbook_profile");
     const pricingRaw = sessionStorage.getItem("inkbook_pricing");
+    const password = getPendingSignupPassword();
 
-    if (!signupRaw) {
+    if (!signupRaw || !password) {
       setError("Session expired. Please start over from the signup page.");
       setSaving(false);
       router.push("/signup");
       return;
     }
 
-    let signupData: { name: string; slug: string; email: string; password: string };
+    let signupFields: { name: string; slug: string; email: string };
     let profileData: { location: string; bio: string; instagram: string; styles: string[]; plan: string } | null = null;
     let pricingData: { tiers: unknown[] } | null = null;
 
     try {
-      signupData = JSON.parse(signupRaw);
+      signupFields = JSON.parse(signupRaw);
       if (profileRaw) profileData = JSON.parse(profileRaw);
       if (pricingRaw) pricingData = JSON.parse(pricingRaw);
     } catch {
@@ -126,6 +132,8 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
       setSaving(false);
       return;
     }
+
+    const signupData = { ...signupFields, password };
 
     // 2. Create the account
     setStatusMsg("Creating your account…");
@@ -213,6 +221,7 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
     sessionStorage.removeItem("inkbook_signup");
     sessionStorage.removeItem("inkbook_profile");
     sessionStorage.removeItem("inkbook_pricing");
+    clearPendingSignupPassword();
     clearPendingPortfolioFiles();
 
     router.push(`/dashboard/${artistSlug}`);

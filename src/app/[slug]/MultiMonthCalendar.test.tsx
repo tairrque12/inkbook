@@ -109,4 +109,19 @@ describe("MultiMonthCalendar", () => {
     expect(screen.getByRole("button", { name: /2027-02-10/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /2027-02-11/i })).toBeVisible();
   });
+
+  it("joins later month labels for planning copy without identity replace (CodeQL js/identity-replacement)", () => {
+    render(
+      <MultiMonthCalendar
+        artistName="Miguel"
+        openDates={OPEN}
+        selectedDate={null}
+        onSelectDate={vi.fn()}
+        onRequestFlexible={vi.fn()}
+        now={NOW}
+      />
+    );
+
+    expect(screen.getByText(/Planning for Feb '27 or Mar '27\?/i)).toBeVisible();
+  });
 });
