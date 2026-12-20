@@ -18,8 +18,13 @@ export function isValidConsultationReferenceUrl(value: unknown): value is string
     return false;
   }
 
-  // Path must include consultation-refs under the public portfolio bucket
-  if (!url.pathname.includes("/object/public/portfolio/consultation-refs/")) {
+  // Path must start with consultation-refs under the public portfolio bucket
+  // (startsWith — not includes — so /evil/.../consultation-refs/ cannot spoof)
+  if (
+    !url.pathname.startsWith(
+      "/storage/v1/object/public/portfolio/consultation-refs/"
+    )
+  ) {
     return false;
   }
 
@@ -62,6 +67,19 @@ export interface PinnedReferencePayload {
   imageUrl: string;
 }
 
+/**
+ * Allow https: URLs or same-origin relative paths that start with a single `/`.
+ * Rejects protocol-relative `//evil.com/...` bypasses.
+ */
+export function safePinnedImageHref(imageUrl: string): string | null {
+  const trimmed = imageUrl.trim();
+  if (!trimmed || trimmed.startsWith("//")) return null;
+  return (
+    safeHttpsUrl(trimmed) ??
+    (trimmed.startsWith("/") && !trimmed.startsWith("//") ? trimmed : null)
+  );
+}
+
 export function parsePinnedReference(
   value: unknown
 ): PinnedReferencePayload | null | { error: string } {
@@ -75,13 +93,9 @@ export function parsePinnedReference(
   if (!title || !imageUrl) {
     return { error: "pinnedReference requires title and imageUrl" };
   }
-  const safe = safeHttpsUrl(imageUrl) ?? (imageUrl.startsWith("/") ? imageUrl : null);
+  const safe = safePinnedImageHref(imageUrl);
   if (!safe) {
     return { error: "pinnedReference imageUrl must be a safe URL" };
-  }
-  // Allow same-origin relative portfolio paths (/portfolio/...) used by mock artists
-  if (safe.startsWith("/") && !safe.startsWith("//")) {
-    return { title: title.slice(0, 200), imageUrl: safe };
   }
   return { title: title.slice(0, 200), imageUrl: safe };
 }

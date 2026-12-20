@@ -226,4 +226,27 @@ describe("POST /api/contact", () => {
     expect(res.status).toBe(400);
     expect(createConsultation).not.toHaveBeenCalled();
   });
+
+  it("rejects protocol-relative //evil.com pinnedReference imageUrl", async () => {
+    artistSingle.mockResolvedValue({
+      data: { slug: "ada-ink", name: "Ada Ink", email: "ada@example.test" },
+      error: null,
+    });
+    const { POST } = await loadRoute();
+    const res = await POST(
+      contactRequest({
+        ...baseBody,
+        artistSlug: "ada-ink",
+        pinnedReference: {
+          title: "Evil",
+          imageUrl: "//evil.com/x.jpg",
+        },
+      })
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/pinnedReference imageUrl must be a safe URL/i);
+    expect(createConsultation).not.toHaveBeenCalled();
+    expect(emailsSend).not.toHaveBeenCalled();
+  });
 });

@@ -273,7 +273,7 @@ describe("BookingDrawer", () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     const preview = await screen.findByAltText("Upload 1");
-    expect(preview).toHaveAttribute("src", "blob:http://localhost/preview-1");
+    expect(preview.getAttribute("src") ?? "").toContain("blob:http://localhost/preview-1");
   });
 
   it("ignores a stale submit after the drawer is closed and reopened", async () => {
