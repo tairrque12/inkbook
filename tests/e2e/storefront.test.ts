@@ -13,7 +13,7 @@ test("artist storefront has navigable sections, real artwork and a working galle
   await expect(page.getByRole("dialog", { name: "Piece details" })).not.toBeVisible();
 
   await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
-  await expect(page.getByRole("heading", { name: "Open dates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open Calendar" })).toBeVisible();
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => innerWidth)
