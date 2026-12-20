@@ -11,7 +11,7 @@ export function PaymentGrid() {
         </span>
       </div>
       <p
-        className="text-xs text-center italic text-[#555]"
+        className="text-xs text-center italic text-muted"
       >
         After your consultation is approved, Miguel will send you a secure Stripe link to submit your deposit.
       </p>

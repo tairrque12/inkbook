@@ -1,54 +1,30 @@
-"use client";
-
-import { useState, useEffect } from "react";
-
-export function StickyHeader({ artistName }: { artistName: string }) {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const hero = document.querySelector("[data-hero]");
-    if (!hero) return;
-
-    const io = new IntersectionObserver(
-      ([entry]) => setVisible(!entry.isIntersecting),
-      { threshold: 0 }
-    );
-    io.observe(hero);
-    return () => io.disconnect();
-  }, []);
-
-  function handleBookNow(e: React.MouseEvent<HTMLAnchorElement>) {
-    e.preventDefault();
-    document.getElementById("book")?.scrollIntoView({ behavior: "smooth" });
-  }
-
+export function StickyHeader({ artistName, hasPricing, hasPortfolio }: {
+  artistName: string;
+  hasPricing: boolean;
+  hasPortfolio: boolean;
+}) {
   return (
-    <div
-      aria-hidden={!visible}
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-out ${
-        visible
-          ? "opacity-100 translate-y-0 pointer-events-auto"
-          : "opacity-0 -translate-y-1 pointer-events-none"
-      }`}
-      style={{
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
-        backgroundColor: "rgba(4, 4, 4, 0.80)",
-        borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
-      }}
-    >
-      <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-        <span className="text-cream text-sm font-medium tracking-wide">
-          {artistName}
-        </span>
-        <a
-          href="#book"
-          onClick={handleBookNow}
-          className="h-8 px-4 border border-cream/40 text-cream text-[11px] tracking-widest uppercase hover:bg-cream hover:text-black transition-colors flex items-center"
-        >
-          Book Now
-        </a>
-      </div>
-    </div>
+    <>
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#101010]/95 backdrop-blur-md">
+        <nav aria-label="Artist navigation" className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
+          <a href="#top" className="truncate text-lg font-semibold tracking-tight text-cream">{artistName}</a>
+          <div className="hidden items-center gap-8 text-sm text-[#C0B9AF] md:flex">
+            {hasPortfolio && <a href="#work" className="hover:text-cream">Work</a>}
+            {hasPricing && <a href="#pricing" className="hover:text-cream">Pricing</a>}
+            <a href="#availability" className="hover:text-cream">Availability</a>
+            <a href="#about" className="hover:text-cream">About</a>
+          </div>
+          <a href="#book" className="artist-primary hidden sm:inline-flex">Book now <span aria-hidden>↗</span></a>
+          <a href="#availability" className="inline-flex min-h-11 items-center text-sm text-gold sm:hidden">View dates ↗</a>
+        </nav>
+      </header>
+      <nav aria-label="Mobile quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#101010]/95 px-4 pt-2 backdrop-blur-md sm:hidden" style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          {hasPortfolio && <a href="#work" className="flex min-h-12 items-center px-2 text-sm text-cream">Work</a>}
+          {hasPricing && <a href="#pricing" className="flex min-h-12 items-center px-2 text-sm text-cream">Pricing</a>}
+          <a href="#book" className="artist-primary flex-1">Book a consultation <span aria-hidden>↗</span></a>
+        </div>
+      </nav>
+    </>
   );
 }
