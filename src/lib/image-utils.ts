@@ -12,6 +12,20 @@ export interface ImagePayload {
   data: string; // base64-encoded
 }
 
+/** True only for same-origin blob: preview URLs created by URL.createObjectURL. */
+export function isBlobPreviewUrl(src: string): boolean {
+  return blobPreviewSrc(src) !== undefined;
+}
+
+/** Returns the blob: preview URL only when it is safe to place in an img src. */
+export function blobPreviewSrc(src: string): string | undefined {
+  if (typeof src !== "string") return undefined;
+  if (!src.startsWith("blob:")) return undefined;
+  // Reject any meta-characters that could break out of an attribute context.
+  if (/[\s<>"'`\\]/.test(src)) return undefined;
+  return src;
+}
+
 export function validateImageFiles(
   files: { name: string; type: string; size: number }[]
 ): string | null {

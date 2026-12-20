@@ -169,7 +169,7 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByTestId("drawer-step")).toHaveTextContent("1");
   });
 
-  it("Calendar & Pricing shows live MultiMonthCalendar, pricing, trust box, and date request opens Step 2", () => {
+  it("Calendar & Pricing shows live MultiMonthCalendar, pricing, trust box, and date request opens Step 1", () => {
     render(<ArtistProfileShell artist={artist} />);
     fireEvent.click(screen.getByRole("tab", { name: /Calendar & Pricing/i }));
     expect(screen.getByTestId("multi-month-calendar")).toBeVisible();
@@ -179,20 +179,20 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByTestId("profile-mini-header")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: /Pick 2026-12-22/i }));
-    expect(screen.getByText(/SELECTED DATE/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Request this date/i })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /Request this date/i }));
+    expect(screen.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Continue to Scope & Estimate/i }));
     expect(screen.getByTestId("booking-drawer")).toBeVisible();
-    expect(screen.getByTestId("drawer-step")).toHaveTextContent("2");
+    expect(screen.getByTestId("drawer-step")).toHaveTextContent("1");
     expect(screen.getByTestId("drawer-date")).toHaveTextContent("2026-12-22");
   });
 
-  it("Request flexible opens drawer Step 2 with flexible flag", () => {
+  it("Request flexible opens drawer Step 1 with flexible flag", () => {
     render(<ArtistProfileShell artist={artist} />);
     fireEvent.click(screen.getByRole("tab", { name: /Calendar & Pricing/i }));
     fireEvent.click(screen.getByRole("button", { name: /Request flexible/i }));
     expect(screen.getByTestId("booking-drawer")).toBeVisible();
-    expect(screen.getByTestId("drawer-step")).toHaveTextContent("2");
+    expect(screen.getByTestId("drawer-step")).toHaveTextContent("1");
     expect(screen.getByTestId("drawer-flexible")).toBeVisible();
   });
 

@@ -184,8 +184,8 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     const openDay = page.getByRole("button", { name: /2026-12-22/i });
     await expect(openDay).toBeVisible();
     await openDay.click();
-    await expect(page.getByText(/SELECTED DATE/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Request this date/i })).toBeVisible();
+    await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
   });
 
   test("submitting a pinned piece includes the reference in /api/contact", async ({ page }) => {
@@ -224,11 +224,11 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await step1.getByRole("button", { name: "Forearm", exact: true }).click();
     const fullDay = step1.getByRole("button", { name: /^Full Day/ });
     if (await fullDay.count()) await fullDay.click();
-    await page.getByRole("button", { name: /Choose a Date/i }).click();
+    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
 
     // Step 2 → flexible or pick date
     await page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i }).click();
-    await page.getByRole("button", { name: /Add Idea & Photos/i }).click();
+    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
 
     // Step 3 → brief + submit
     const step3 = page.getByTestId("booking-step-3");

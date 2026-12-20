@@ -134,11 +134,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   }, []);
 
   const requestSelectedDate = useCallback(() => {
-    openBooking({ step: 2, flexible: false });
+    openBooking({ step: 1, flexible: false });
   }, [openBooking]);
 
   const requestFlexible = useCallback(() => {
-    openBooking({ step: 2, flexible: true });
+    openBooking({ step: 1, flexible: true });
   }, [openBooking]);
 
   function toggleSave(id: string) {
@@ -401,11 +401,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 md:max-w-4xl">
           <div className="min-w-0">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
-              {selectedDate ? "Selected date" : "Next open"}
+              {selectedDate ? "Selected" : "Next open"}
             </p>
             <p className="truncate text-sm font-semibold text-bone">
               {selectedDate
-                ? formatNextOpenDate(selectedDate)
+                ? `${formatNextOpenDate(selectedDate)} selected`
                 : nextOpen
                   ? formatNextOpenDate(nextOpen)
                   : "Request a date"}
@@ -419,7 +419,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           >
             {selectedDate ? (
               <>
-                Request this date <span aria-hidden>→</span>
+                Continue to Scope &amp; Estimate <span aria-hidden>→</span>
               </>
             ) : (
               `Book with ${artist.name}`
@@ -464,7 +464,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           setBookingOpen(null);
           setTab("work");
         }}
-        initialStep={bookingOpen?.step ?? 1}
+        initialStep={1}
         initialFlexible={bookingOpen?.flexible ?? false}
         initialTier={selectedTier}
         initialDate={selectedDate}

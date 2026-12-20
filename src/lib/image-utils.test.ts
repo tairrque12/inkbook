@@ -10,6 +10,8 @@ import {
   buildInlineImageHtml,
   buildImageAttachments,
   compressImageForUpload,
+  isBlobPreviewUrl,
+  blobPreviewSrc,
 } from './image-utils'
 import type { ImagePayload } from './image-utils'
 
@@ -25,6 +27,27 @@ function makePayload(name: string, type: string, dataLength: number): ImagePaylo
   // base64 string of the requested length (each char ~ 1 byte of base64)
   return { name, type, data: 'A'.repeat(dataLength) }
 }
+
+describe('isBlobPreviewUrl', () => {
+  it('accepts blob: object URLs from createObjectURL', () => {
+    expect(isBlobPreviewUrl('blob:http://localhost:3000/abc-123')).toBe(true)
+    expect(isBlobPreviewUrl('blob:nodedata:9f1c')).toBe(true)
+  })
+
+  it('rejects javascript:, data:, http(s), and attribute-breaking strings', () => {
+    expect(isBlobPreviewUrl('javascript:alert(1)')).toBe(false)
+    expect(isBlobPreviewUrl('data:image/svg+xml,<svg onload=alert(1)>')).toBe(false)
+    expect(isBlobPreviewUrl('https://evil.example/x.jpg')).toBe(false)
+    expect(isBlobPreviewUrl('blob:http://localhost/x" onerror="alert(1)')).toBe(false)
+    expect(isBlobPreviewUrl('blob:foo<script>')).toBe(false)
+    expect(isBlobPreviewUrl('')).toBe(false)
+  })
+
+  it('blobPreviewSrc returns the URL only when safe', () => {
+    expect(blobPreviewSrc('blob:http://localhost/abc')).toBe('blob:http://localhost/abc')
+    expect(blobPreviewSrc('javascript:alert(1)')).toBeUndefined()
+  })
+})
 
 describe('constants', () => {
   it('MAX_IMAGES is 3', () => expect(MAX_IMAGES).toBe(3))

@@ -111,12 +111,13 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     await step1Panel.getByRole("button", { name: "Forearm", exact: true }).click();
     await step1Panel.getByRole("button", { name: /^Full Day/ }).click();
     await expect(page.getByText(/Estimated Total/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Choose a Date/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Next: Pick Your Date/i })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: /Booking steps/i })).toBeVisible();
 
     const step1 = await capture(page, "booking-step1-390.png");
     expect(step1.scrollWidth).toBeLessThanOrEqual(step1.innerWidth);
 
-    await page.getByRole("button", { name: /Choose a Date/i }).click();
+    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
     await expect(page.getByRole("heading", { name: /Pick Your Date/i })).toBeVisible();
     const step2Panel = page.getByTestId("booking-step-2");
     await expect(step2Panel.getByTestId("multi-month-calendar")).toBeVisible();
@@ -127,6 +128,9 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     const openDay = step2Panel.getByTestId("calendar-grid").getByRole("button", { name: /2026-12-22/i });
     if (await openDay.count()) {
       await openDay.click();
+      await expect(openDay).toHaveAttribute("aria-pressed", "true");
+      await expect(openDay).toHaveCSS("background-color", "rgb(212, 175, 106)");
+      await expect(openDay).toHaveCSS("color", "rgb(10, 10, 11)");
     }
 
     const step2 = await capture(page, "booking-step2-390.png");
@@ -138,16 +142,20 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     if ((await flex.getAttribute("aria-checked")) !== "true") {
       await flex.click();
     }
-    await page.getByRole("button", { name: /Add Idea & Photos/i }).click();
+    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
 
     const step3Panel = page.getByTestId("booking-step-3");
     await expect(page.getByRole("heading", { name: /Idea, Refs & Details/i })).toBeVisible();
     await expect(step3Panel.getByText(/What happens next/i)).toBeVisible();
+    await expect(step3Panel.getByRole("button", { name: /^Edit$/i })).toBeVisible();
     await expect(page.getByText(/No payment today/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /Send Consultation Request/i })).toBeVisible();
 
     const step3 = await capture(page, "booking-step3-390.png");
     expect(step3.scrollWidth).toBeLessThanOrEqual(step3.innerWidth);
+
+    await page.getByRole("button", { name: /Send Consultation Request/i }).click();
+    await expect(page.getByRole("alert").first()).toBeVisible();
 
     await step3Panel.getByLabel(/Your Tattoo Idea/i).fill("Black and grey realism sleeve inspired by this piece");
     await step3Panel.getByLabel(/Full Name/i).fill("Test Client");
@@ -170,6 +178,29 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     expect(payload.flexibleDates).toBe(true);
     expect(payload.pinnedReference?.title).toBeTruthy();
     await expect(page.getByText(/Request sent/i)).toBeVisible();
+    const recap = page.getByTestId("booking-confirmation");
+    await expect(recap).toContainText("Miguel");
+    await expect(recap).toContainText("Forearm");
+    await expect(recap).toContainText("client@example.test");
+    await expect(recap).toContainText(/What happens next/i);
+    await expect(recap).toContainText(/No payment today/i);
+  });
+
+  test("mobile: Calendar date selection opens Step 1 with the date preserved", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockAvailability(page);
+    await page.goto("/miguel");
+    await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
+    await page.getByTestId("calendar-grid").getByRole("button", { name: /2026-12-22/i }).click();
+    await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
+    await page.getByRole("button", { name: /Continue to Scope & Estimate/i }).click();
+    await expect(page.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
+    await expect(page.getByTestId("date-confirmation-pill")).toContainText(/Date selected: Tue, Dec 22/i);
+    const metrics = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
   });
 
   test("desktop 1440×900: Step 1 + Step 3 drawer framed without overflow", async ({ page }) => {
@@ -193,9 +224,9 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     expect(box!.x).toBeGreaterThan(100);
     expect(box!.width).toBeLessThan(600);
 
-    await page.getByRole("button", { name: /Choose a Date/i }).click();
+    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
     await page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i }).click();
-    await page.getByRole("button", { name: /Add Idea & Photos/i }).click();
+    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
     await expect(page.getByRole("heading", { name: /Idea, Refs & Details/i })).toBeVisible();
 
     const step3 = await capture(page, "booking-step3-1440.png");

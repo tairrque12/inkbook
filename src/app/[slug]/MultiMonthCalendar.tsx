@@ -209,9 +209,9 @@ export function MultiMonthCalendar({
                       aria-label={`${dateStr}${isSelected ? ", selected" : ", open"}`}
                       aria-pressed={isSelected}
                       onClick={() => onSelectDate(dateStr)}
-                      className={`relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[13.5px] font-bold transition-colors ${
+                      className={`relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[13.5px] font-bold ${
                         isSelected
-                          ? "bg-champagne text-canvas"
+                          ? "bg-[#D4AF6A] text-[#0A0A0B]"
                           : "border-[1.5px] border-champagne bg-[#1B1B1F] text-champagne"
                       }`}
                     >
