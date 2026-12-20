@@ -5,15 +5,15 @@ import "./globals.css";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
-  variable: "--font-playfair",
   display: "swap",
+  variable: "--font-playfair",
   style: ["normal", "italic"],
 });
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-jakarta",
   display: "swap",
+  variable: "--font-jakarta",
 });
 
 export const metadata: Metadata = {
