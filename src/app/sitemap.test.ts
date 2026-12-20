@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import sitemap, { dynamic } from "./sitemap";
+import sitemap, { revalidate } from "./sitemap";
 
 describe("sitemap.ts", () => {
-  it("is generated at request time so newly public artists are not frozen at build", () => {
-    expect(dynamic).toBe("force-dynamic");
+  it("revalidates hourly so newly public artists are not frozen at build", () => {
+    expect(revalidate).toBe(3600);
   });
 
   it("returns canonical ink-book.com URLs for static routes and mock artists", async () => {
