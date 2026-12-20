@@ -13,6 +13,7 @@ import { isValidArtistSlug } from "@/lib/session-auth";
 import { escapeHtml, safeHttpsUrl } from "@/lib/escape-html";
 import {
   parsePinnedReference,
+  safePinnedImageHref,
   validateReferenceUrls,
 } from "@/lib/reference-urls";
 
@@ -242,12 +243,11 @@ export async function POST(req: Request) {
 
   const pinnedHtml = pinnedReference
     ? (() => {
-        const href =
-          safeHttpsUrl(pinnedReference.imageUrl) ??
-          (pinnedReference.imageUrl.startsWith("/") ? pinnedReference.imageUrl : null);
+        // Defense in depth: reject protocol-relative //evil.com even if parsePinnedReference missed it
+        const href = safePinnedImageHref(pinnedReference.imageUrl);
         const title = escapeHtml(pinnedReference.title);
         if (!href) return `<p><strong>Pinned reference:</strong> ${title}</p>`;
-        const safeHref = href.startsWith("/") ? escapeHtml(href) : escapeHtml(href);
+        const safeHref = escapeHtml(href);
         return `<p><strong>Pinned reference:</strong> <a href="${safeHref}">${title}</a></p>`;
       })()
     : "";
