@@ -477,8 +477,11 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         <div className="mx-auto flex max-w-[720px] flex-col gap-4 md:max-w-4xl md:flex-row md:items-center md:justify-between">
           <div>
             <span className="text-lg font-semibold text-bone">{artist.name}</span>
-            <Link href="/" className="mt-2 block text-sm text-stone hover:text-bone">
-              Powered by Inkbook ↗
+            <Link
+              href="/tattoo-booking-software"
+              className="mt-2 inline-flex min-h-11 items-center text-sm text-stone hover:text-champagne transition-colors"
+            >
+              Tattoo artist? Claim your free ink-book.com link →
             </Link>
             <p className="mt-1 text-xs text-stone">
               © 2026 {artist.name}

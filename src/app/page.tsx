@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getArtist } from "@/lib/mock-artists";
 import { formatCityDisplay } from "@/lib/format-city";
+import {
+  buildHomepageJsonLd,
+  serializeJsonLd,
+} from "@/lib/structured-data";
 import { SearchArtists } from "./SearchArtists";
 import { ProWaitlistCard } from "./ProWaitlistCard";
 import { UserNav } from "./UserNav";
@@ -229,9 +233,14 @@ export default function LandingPage() {
   const pieceCount = portfolioImages.length;
   const location = miguel?.location ?? "Austin, TX";
   const styles = miguel?.styles ?? [];
+  const jsonLd = serializeJsonLd(buildHomepageJsonLd());
 
   return (
     <main className="bg-canvas min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       <div className="border-b border-hairline">
         <SiteHeader />
       </div>
@@ -421,6 +430,12 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <span className="font-display text-bone text-lg">inkbook</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <Link
+              href="/tattoo-booking-software"
+              className="text-bone hover:text-champagne transition-colors inline-flex items-center min-h-11"
+            >
+              Free tattoo booking software
+            </Link>
             <Link
               href="/miguel"
               className="text-bone hover:text-champagne transition-colors inline-flex items-center gap-1.5 min-h-11"

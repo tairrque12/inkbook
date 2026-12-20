@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { ArtistProfile } from "./mock-artists";
+import {
+  buildArtistProfileJsonLd,
+  buildHomepageJsonLd,
+  buildTattooBookingSoftwareJsonLd,
+  serializeJsonLd,
+  TATTOO_BOOKING_SOFTWARE_FAQS,
+} from "./structured-data";
+
+describe("serializeJsonLd", () => {
+  it("escapes < as \\u003c to prevent script breakout", () => {
+    const html = serializeJsonLd({
+      name: "</script><script>alert(1)</script>",
+    });
+    expect(html).toContain("\\u003c");
+    expect(html).not.toContain("</script>");
+    expect(JSON.parse(html)).toEqual({
+      name: "</script><script>alert(1)</script>",
+    });
+  });
+});
+
+describe("homepage + landing JSON-LD", () => {
+  it("buildHomepageJsonLd includes SoftwareApplication and Organization", () => {
+    const ld = buildHomepageJsonLd() as { "@graph": Record<string, unknown>[] };
+    const types = ld["@graph"].map((n) => n["@type"]);
+    expect(types).toContain("SoftwareApplication");
+    expect(types).toContain("Organization");
+  });
+
+  it("buildTattooBookingSoftwareJsonLd matches FAQ copy verbatim", () => {
+    const ld = buildTattooBookingSoftwareJsonLd() as {
+      "@graph": Record<string, unknown>[];
+    };
+    const faqPage = ld["@graph"].find((n) => n["@type"] === "FAQPage") as {
+      mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+    };
+    expect(faqPage.mainEntity).toHaveLength(TATTOO_BOOKING_SOFTWARE_FAQS.length);
+    faqPage.mainEntity.forEach((entity, i) => {
+      expect(entity.name).toBe(TATTOO_BOOKING_SOFTWARE_FAQS[i].question);
+      expect(entity.acceptedAnswer.text).toBe(
+        TATTOO_BOOKING_SOFTWARE_FAQS[i].answer
+      );
+    });
+  });
+});
+
+describe("buildArtistProfileJsonLd", () => {
+  const artist: ArtistProfile = {
+    slug: "miguel",
+    name: "Miguel",
+    location: "Austin, TX",
+    bio: "Realism specialist <custom>",
+    styles: ["Realism"],
+    instagram: "https://www.instagram.com/miguel_tattoos/",
+    portfolio: [
+      { id: "p1", imageUrl: "/portfolio/MiguelTat1.JPEG" },
+      { id: "p2", imageUrl: "https://cdn.example.com/a.jpg" },
+    ],
+  };
+
+  it("builds LocalBusiness/Person + ImageGallery with canonical URL", () => {
+    const ld = buildArtistProfileJsonLd(artist) as {
+      "@graph": Record<string, unknown>[];
+    };
+    const person = ld["@graph"][0];
+    expect(person["@type"]).toEqual(["LocalBusiness", "Person"]);
+    expect(person.url).toBe("https://ink-book.com/miguel");
+    expect(person.name).toBe("Miguel");
+    expect(person.description).toBe("Realism specialist <custom>");
+
+    const gallery = ld["@graph"].find((n) => n["@type"] === "ImageGallery");
+    expect(gallery).toBeTruthy();
+
+    const serialized = serializeJsonLd(ld);
+    expect(serialized).toContain("\\u003c");
+    expect(serialized).not.toMatch(/<\/script>/i);
+  });
+
+  it("omits optional fields and gallery when missing", () => {
+    const ld = buildArtistProfileJsonLd({
+      slug: "ada",
+      name: "Ada",
+      location: "",
+      bio: "",
+      styles: [],
+      instagram: "",
+      portfolio: [],
+    }) as { "@graph": Record<string, unknown>[] };
+
+    expect(ld["@graph"]).toHaveLength(1);
+    expect(ld["@graph"][0].address).toBeUndefined();
+    expect(ld["@graph"][0].description).toBeUndefined();
+    expect(ld["@graph"][0].sameAs).toBeUndefined();
+    expect(ld["@graph"][0].image).toBeUndefined();
+  });
+});
