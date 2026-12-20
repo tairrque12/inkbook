@@ -12,11 +12,36 @@ const VIEWPORTS = [
 ] as const;
 
 async function assertNoBrokenImages(page: import("@playwright/test").Page) {
+  // Lazy images below the fold are not "broken" while still loading.
+  // Scroll each into view, wait for load/decode, then require a real bitmap.
+  await page.evaluate(async () => {
+    const imgs = Array.from(document.images);
+    for (const img of imgs) {
+      img.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (!(img.complete && img.naturalWidth > 0)) {
+        await new Promise<void>((resolve) => {
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+          window.setTimeout(done, 10000);
+        });
+      }
+      if (typeof img.decode === "function") {
+        try {
+          await img.decode();
+        } catch {
+          // decode() rejects for failed images; the naturalWidth check catches that
+        }
+      }
+    }
+    window.scrollTo(0, 0);
+  });
+
   const broken = await page.evaluate(() => {
     const imgs = Array.from(document.images);
     return imgs
       .filter((img) => !img.complete || img.naturalWidth === 0)
-      .map((img) => img.src || img.alt || "(unknown)");
+      .map((img) => img.currentSrc || img.src || img.alt || "(unknown)");
   });
   expect(broken, `Broken images: ${broken.join(", ")}`).toEqual([]);
 }

@@ -117,16 +117,32 @@ function portfolioCaption(item: {
   return null;
 }
 
+function portfolioByFile(
+  portfolio: { imageUrl: string; id: string; title?: string; style?: string; placement?: string }[],
+  fileName: string
+) {
+  return portfolio.find((item) => item.imageUrl.endsWith(fileName));
+}
+
 export default function LandingPage() {
   const miguel = getArtist("miguel");
   const portfolio = miguel?.portfolio ?? [];
-  const mosaicImages = portfolio.slice(0, 3).map((p) => p.imageUrl);
-  const stripItems = portfolio.slice(1, 7);
-  const builtImages = [
-    portfolio[3]?.imageUrl,
-    portfolio[0]?.imageUrl,
-    portfolio[5]?.imageUrl,
-  ].filter(Boolean) as string[];
+  const mosaicImages = ["MiguelTat1.JPEG", "MiguelTat4.JPEG", "MiguelTat6.JPEG"]
+    .map((file) => portfolioByFile(portfolio, file)?.imageUrl)
+    .filter((src): src is string => Boolean(src));
+  const stripItems = [
+    "MiguelTat2.JPEG",
+    "MiguelTat3.JPEG",
+    "MiguelTat5.JPEG",
+    "8FinalVersion.JPEG",
+    "9FinalVersion.JPEG",
+    "MiguelTat7.JPEG",
+  ]
+    .map((file) => portfolioByFile(portfolio, file))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const builtImages = ["MiguelTat4.JPEG", "MiguelTat1.JPEG", "MiguelTat6.JPEG"]
+    .map((file) => portfolioByFile(portfolio, file)?.imageUrl)
+    .filter((src): src is string => Boolean(src));
   const location = miguel?.location ?? "Austin, TX";
   const styles = miguel?.styles ?? [];
   const styleSummary = styles.slice(0, 3).join(", ");
@@ -150,7 +166,7 @@ export default function LandingPage() {
             <div className="hero-line-1">
               <Eyebrow>Clients &amp; tattoo artists</Eyebrow>
             </div>
-            <h1 className="hero-line-2 font-display font-medium tracking-[-0.015em] leading-[1.02] text-bone text-[40px] lg:text-[66px] mt-3 lg:mt-[18px] mb-3 lg:mb-[18px]">
+            <h1 className="hero-line-2 font-display font-medium tracking-[-0.015em] leading-[1.02] text-bone text-[36px] min-[390px]:text-[40px] lg:text-[66px] mt-3 lg:mt-[18px] mb-3 lg:mb-[18px]">
               Book real tattoo artists.
               <br />
               <em className="italic text-champagne font-medium">
