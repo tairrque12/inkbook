@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { resetPostHogUser } from "@/lib/posthog";
 import { AvailabilityEditor } from "./AvailabilityEditor";
 import { PricingEditor } from "./PricingEditor";
 import { PortfolioEditor } from "./PortfolioEditor";
@@ -44,6 +45,7 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug }),
     });
+    resetPostHogUser();
     router.push("/login");
   }
 

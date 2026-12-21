@@ -160,6 +160,10 @@ describe("exportOtlpMetrics", () => {
     __setMetricsFetchForTests(async (input, init) => fetchImpl(input, init));
     delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
     delete process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "www.ink-book.com" },
+    });
   });
 
   afterEach(() => {
@@ -233,6 +237,35 @@ describe("exportOtlpMetrics", () => {
       (m) => m.name
     );
     expect(names).toEqual([METRIC_API_REQUESTS, METRIC_API_DURATION_MS]);
+  });
+
+  it("skips metrics on localhost / preview hosts even when key is set", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_metrics_key";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "localhost" },
+    });
+    await expect(
+      exportOtlpMetrics(
+        buildOtlpPayload([
+          buildCounterMetric(METRIC_API_REQUESTS, 1, { app: "inkbook" }),
+        ])
+      )
+    ).resolves.toBe(false);
+    expect(fetchCalls).toHaveLength(0);
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "app.vercel.app" },
+    });
+    await expect(
+      exportOtlpMetrics(
+        buildOtlpPayload([
+          buildCounterMetric(METRIC_API_REQUESTS, 1, { app: "inkbook" }),
+        ])
+      )
+    ).resolves.toBe(false);
+    expect(fetchCalls).toHaveLength(0);
   });
 
   it("fails open on network errors", async () => {
@@ -312,6 +345,10 @@ describe("emitApiMetrics + withApiMetrics", () => {
       return { ok: true, status: 200 };
     });
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_metrics_key";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "www.ink-book.com" },
+    });
   });
 
   afterEach(() => {
@@ -434,6 +471,10 @@ describe("emitPageLoadMetric + readNavigationLoadMs", () => {
       return { ok: true, status: 200 };
     });
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_metrics_key";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "www.ink-book.com" },
+    });
   });
 
   afterEach(() => {
@@ -461,7 +502,7 @@ describe("emitPageLoadMetric + readNavigationLoadMs", () => {
     emitPageLoadMetric("/admin/studio", 100);
     emitPageLoadMetric("/dashboard", 100);
     emitPageLoadMetric("/auth/callback", 100);
-    emitPageLoadMetric("/login", 100);
+    emitPageLoadMetric("/onboarding/x/plan", 100);
     await new Promise((r) => setTimeout(r, 30));
     expect(fetchCalls).toHaveLength(0);
   });
@@ -494,6 +535,10 @@ describe("emitApiMetrics direct", () => {
     __setMetricsFetchForTests(async (input, init) => {
       fetchCalls.push([input, init]);
       return { ok: true, status: 200 };
+    });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "www.ink-book.com" },
     });
   });
 

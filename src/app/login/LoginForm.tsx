@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { identifyPostHogUser } from "@/lib/posthog";
 
 export function LoginForm() {
   const router = useRouter();
@@ -28,6 +29,11 @@ export function LoginForm() {
       if (!res.ok) {
         setError(data.error ?? "Something went wrong.");
         return;
+      }
+
+      // Privacy-safe identify: opaque internal id only (no email/name/phone traits).
+      if (typeof data.id === "string" && data.id.trim()) {
+        identifyPostHogUser(data.id);
       }
 
       if (!data.onboarding_complete) {

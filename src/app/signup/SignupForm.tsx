@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { setPendingSignupPassword } from "@/lib/onboarding-store";
+import {
+  captureArtistSignupStarted,
+  captureArtistSignupSubmitted,
+} from "@/lib/posthog";
 
 function slugify(str: string) {
   return str
@@ -24,6 +28,14 @@ export function SignupForm() {
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
   const [slugChecking, setSlugChecking] = useState(false);
   const [loading, setLoading] = useState(false);
+  const signupStarted = useRef(false);
+
+  // Zero-PII conversion: signup funnel started (no email/name/phone/password).
+  useEffect(() => {
+    if (signupStarted.current) return;
+    signupStarted.current = true;
+    captureArtistSignupStarted();
+  }, []);
 
   // Auto-derive slug from name until user edits it manually
   useEffect(() => {
@@ -74,6 +86,9 @@ export function SignupForm() {
       JSON.stringify({ name, slug, email })
     );
     setPendingSignupPassword(password);
+
+    // Zero-PII conversion: form submitted (no email/name/phone/password props).
+    captureArtistSignupSubmitted();
 
     router.push(`/onboarding/${slug}/plan`);
   }

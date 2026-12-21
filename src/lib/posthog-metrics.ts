@@ -3,7 +3,11 @@
  * No npm dependency — native fetch only. Fail-open; no-op without a key.
  */
 
-import { isPostHogExcludedPath, normalizePostHogPath } from "@/lib/posthog";
+import {
+  isPostHogCaptureHost,
+  isPostHogExcludedPath,
+  normalizePostHogPath,
+} from "@/lib/posthog";
 
 export const METRICS_SERVICE_NAME = "inkbook";
 export const METRICS_APP = "inkbook";
@@ -250,6 +254,15 @@ export async function exportOtlpMetrics(
     options?.key ?? process.env.NEXT_PUBLIC_POSTHOG_KEY
   );
   if (!key) return false;
+
+  // Browser-only host gate: skip localhost / 127.0.0.1 / *.vercel.app.
+  // Server API routes have no window — they still emit when a key is set.
+  if (
+    typeof window !== "undefined" &&
+    !isPostHogCaptureHost(window.location?.hostname)
+  ) {
+    return false;
+  }
 
   const host = options?.host ?? process.env.NEXT_PUBLIC_POSTHOG_HOST;
   const url = metricsEndpoint(host);

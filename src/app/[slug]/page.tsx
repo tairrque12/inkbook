@@ -22,6 +22,7 @@ async function getArtistProfile(slug: string): Promise<ArtistProfile | undefined
     if (data) {
       return {
         slug: data.slug,
+        id: typeof data.id === "string" ? data.id : undefined,
         name: data.name,
         location: data.location || "",
         bio: data.bio || "",
