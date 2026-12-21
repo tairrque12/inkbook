@@ -17,13 +17,73 @@ export const POSTHOG_EXCLUDED_ROOTS = [
   "/welcome",
 ] as const;
 
+/**
+ * Extra roots where `$exception` events must be dropped via `before_send`
+ * (in addition to {@link POSTHOG_EXCLUDED_ROOTS}).
+ */
+export const POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS = ["/api"] as const;
+
+/** Property keys stripped from `$exception` payloads (case-insensitive). */
+export const POSTHOG_EXCEPTION_PII_KEYS = [
+  "email",
+  "emails",
+  "phone",
+  "phone_number",
+  "mobile",
+  "ssn",
+  "password",
+  "passwd",
+  "secret",
+  "token",
+  "access_token",
+  "refresh_token",
+  "authorization",
+  "api_key",
+  "credit_card",
+  "card_number",
+  "cvv",
+  "address",
+  "street",
+  "zip",
+  "postal_code",
+  "first_name",
+  "last_name",
+  "full_name",
+  "name",
+  "dob",
+  "date_of_birth",
+] as const;
+
+/** Known URL-bearing properties scrubbed of query strings and hashes. */
+export const POSTHOG_EXCEPTION_URL_KEYS = [
+  "$current_url",
+  "$referrer",
+  "$initial_referrer",
+  "$session_entry_url",
+  "$exception_source",
+] as const;
+
+const EXCEPTION_PII_KEY_SET = new Set(
+  POSTHOG_EXCEPTION_PII_KEYS.map((key) => key.toLowerCase())
+);
+
+export type PostHogCaptureResult = {
+  event: string;
+  properties?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
 export type PostHogInitConfig = {
   api_host: string;
   autocapture: true;
   capture_pageview: true;
   capture_pageleave: true;
   enable_heatmaps: true;
+  capture_exceptions: true;
   session_recording: { maskAllInputs: true };
+  before_send: (
+    event: PostHogCaptureResult | null
+  ) => PostHogCaptureResult | null;
   /** Invoked once array.js has replaced the stub with the real SDK. */
   loaded?: (client: PostHogClient) => void;
 };
@@ -46,20 +106,251 @@ export type PostHogWindow = Window & {
 };
 
 /**
- * True for excluded private/auth routes: exact match or prefix + `/`.
+ * Normalize a path or URL fragment for exclusion checks.
  * Query/hash are ignored. Trailing slashes (except `/`) are normalized away.
  */
-export function isPostHogExcludedPath(pathname: string): boolean {
+export function normalizePostHogPath(pathname: string): string {
   const withoutQuery = pathname.split("?")[0] ?? "";
   const withoutHash = withoutQuery.split("#")[0] ?? "";
   const path =
     withoutHash.length > 1 && withoutHash.endsWith("/")
       ? withoutHash.slice(0, -1)
       : withoutHash || "/";
+  return path;
+}
 
-  return POSTHOG_EXCLUDED_ROOTS.some(
+function matchesExcludedRoots(
+  path: string,
+  roots: readonly string[]
+): boolean {
+  return roots.some(
     (root) => path === root || path.startsWith(`${root}/`)
   );
+}
+
+/**
+ * True for excluded private/auth routes: exact match or prefix + `/`.
+ * Query/hash are ignored. Trailing slashes (except `/`) are normalized away.
+ */
+export function isPostHogExcludedPath(pathname: string): boolean {
+  return matchesExcludedRoots(
+    normalizePostHogPath(pathname),
+    POSTHOG_EXCLUDED_ROOTS
+  );
+}
+
+/**
+ * True when an `$exception` event should be dropped for the given path.
+ * Includes every {@link POSTHOG_EXCLUDED_ROOTS} root plus `/api`.
+ */
+export function isPostHogExceptionExcludedPath(pathname: string): boolean {
+  const path = normalizePostHogPath(pathname);
+  return (
+    matchesExcludedRoots(path, POSTHOG_EXCLUDED_ROOTS) ||
+    matchesExcludedRoots(path, POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS)
+  );
+}
+
+/** Strip query string and hash from a URL or path-like string. */
+export function stripUrlQueryAndHash(url: string): string {
+  const withoutQuery = url.split("?")[0] ?? "";
+  return withoutQuery.split("#")[0] ?? "";
+}
+
+function pathnameFromUrl(url: string): string | undefined {
+  const cleaned = stripUrlQueryAndHash(url).trim();
+  if (!cleaned) return undefined;
+  try {
+    if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(cleaned)) {
+      return new URL(cleaned).pathname;
+    }
+  } catch {
+    // Fall through to path-like handling.
+  }
+  return cleaned.startsWith("/") ? cleaned : undefined;
+}
+
+/**
+ * Resolve the route path for an `$exception` event from properties / location.
+ */
+export function resolveExceptionPathname(
+  properties: Record<string, unknown> | undefined,
+  locationPathname?: string
+): string {
+  const pathnameProp = properties?.["$pathname"];
+  if (typeof pathnameProp === "string" && pathnameProp.trim()) {
+    return normalizePostHogPath(pathnameProp);
+  }
+
+  const currentUrl = properties?.["$current_url"];
+  if (typeof currentUrl === "string") {
+    const fromUrl = pathnameFromUrl(currentUrl);
+    if (fromUrl) return normalizePostHogPath(fromUrl);
+  }
+
+  if (locationPathname) {
+    return normalizePostHogPath(locationPathname);
+  }
+
+  if (typeof window !== "undefined" && window.location?.pathname) {
+    return normalizePostHogPath(window.location.pathname);
+  }
+
+  return "/";
+}
+
+const EMAIL_IN_TEXT_RE =
+  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+/** Loose phone matcher for digits embedded in exception messages. */
+const PHONE_IN_TEXT_RE =
+  /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)\d{2,4}[\s.-]?\d{2,4}(?:[\s.-]?\d{1,4})?/g;
+/** Absolute or protocol-relative URLs that may carry query/hash. */
+const URL_IN_TEXT_RE =
+  /(?:https?:\/\/|\/\/)[^\s"'<>\\]+/gi;
+
+const EXCEPTION_FRAME_URL_KEYS = ["filename", "abs_path", "url"] as const;
+
+function looksLikePhone(candidate: string): boolean {
+  const digits = candidate.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
+
+/**
+ * Redact emails/phones and strip query/hash from URLs embedded in free text
+ * (exception messages / values).
+ */
+export function scrubExceptionMessageText(text: string): string {
+  let scrubbed = text.replace(EMAIL_IN_TEXT_RE, "[REDACTED_EMAIL]");
+  scrubbed = scrubbed.replace(PHONE_IN_TEXT_RE, (match) =>
+    looksLikePhone(match) ? "[REDACTED_PHONE]" : match
+  );
+  scrubbed = scrubbed.replace(URL_IN_TEXT_RE, (match) =>
+    stripUrlQueryAndHash(match)
+  );
+  return scrubbed;
+}
+
+function scrubPiiKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubPiiKeys(item));
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  const input = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, nested] of Object.entries(input)) {
+    if (EXCEPTION_PII_KEY_SET.has(key.toLowerCase())) {
+      continue;
+    }
+    output[key] = scrubPiiKeys(nested);
+  }
+  return output;
+}
+
+function scrubExceptionFrames(frames: unknown): unknown {
+  if (!Array.isArray(frames)) {
+    return frames;
+  }
+
+  return frames.map((frame) => {
+    if (!frame || typeof frame !== "object") {
+      return frame;
+    }
+    const next = { ...(frame as Record<string, unknown>) };
+    for (const key of EXCEPTION_FRAME_URL_KEYS) {
+      const raw = next[key];
+      if (typeof raw === "string") {
+        next[key] = stripUrlQueryAndHash(raw);
+      }
+    }
+    return next;
+  });
+}
+
+/**
+ * Deep-scrub `$exception_list`: message text PII + frame URL query/hash.
+ */
+export function scrubExceptionList(list: unknown): unknown {
+  if (!Array.isArray(list)) {
+    return list;
+  }
+
+  return list.map((entry) => {
+    if (!entry || typeof entry !== "object") {
+      return entry;
+    }
+    const next = { ...(entry as Record<string, unknown>) };
+    if (typeof next.value === "string") {
+      next.value = scrubExceptionMessageText(next.value);
+    }
+    const stacktrace = next.stacktrace;
+    if (stacktrace && typeof stacktrace === "object") {
+      const st = { ...(stacktrace as Record<string, unknown>) };
+      if ("frames" in st) {
+        st.frames = scrubExceptionFrames(st.frames);
+      }
+      next.stacktrace = st;
+    }
+    return next;
+  });
+}
+
+/**
+ * Scrub `$exception` payloads: strip URL query/hash, remove PII keys, and
+ * deeply scrub `$exception_list` / `$exception_message`.
+ */
+export function scrubExceptionCapture(
+  event: PostHogCaptureResult
+): PostHogCaptureResult {
+  const properties = {
+    ...((scrubPiiKeys(event.properties ?? {}) as Record<string, unknown>) ||
+      {}),
+  };
+
+  for (const key of POSTHOG_EXCEPTION_URL_KEYS) {
+    const raw = properties[key];
+    if (typeof raw === "string") {
+      properties[key] = stripUrlQueryAndHash(raw);
+    }
+  }
+
+  if (typeof properties["$exception_message"] === "string") {
+    properties["$exception_message"] = scrubExceptionMessageText(
+      properties["$exception_message"]
+    );
+  }
+
+  if ("$exception_list" in properties) {
+    properties["$exception_list"] = scrubExceptionList(
+      properties["$exception_list"]
+    );
+  }
+
+  return {
+    ...event,
+    properties,
+  };
+}
+
+/**
+ * PostHog `before_send` hook: drop `$exception` on excluded routes and scrub
+ * remaining exception payloads. Non-exception events pass through untouched.
+ */
+export function posthogBeforeSend(
+  event: PostHogCaptureResult | null
+): PostHogCaptureResult | null {
+  if (!event || event.event !== "$exception") {
+    return event;
+  }
+
+  const pathname = resolveExceptionPathname(event.properties);
+  if (isPostHogExceptionExcludedPath(pathname)) {
+    return null;
+  }
+
+  return scrubExceptionCapture(event);
 }
 
 /**
@@ -94,7 +385,9 @@ export function getPostHogInitConfig(
     capture_pageview: true,
     capture_pageleave: true,
     enable_heatmaps: true,
+    capture_exceptions: true,
     session_recording: { maskAllInputs: true },
+    before_send: posthogBeforeSend,
   };
 }
 
