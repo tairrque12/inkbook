@@ -277,7 +277,12 @@ describe("exportOtlpMetrics", () => {
 
   it("honors keepalive:false and restores the default fetch seam", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_metrics_key";
-    const globalFetch = vi.fn(async () => ({ ok: true, status: 200 }));
+    const globalFetch = vi.fn<
+      (input: RequestInfo | URL, init?: RequestInit) => Promise<{
+        ok: boolean;
+        status: number;
+      }>
+    >(async () => ({ ok: true, status: 200 }));
     vi.stubGlobal("fetch", globalFetch);
     __setMetricsFetchForTests(); // restore default → global fetch
 
@@ -289,7 +294,7 @@ describe("exportOtlpMetrics", () => {
     );
 
     expect(globalFetch).toHaveBeenCalledOnce();
-    const init = globalFetch.mock.calls[0]?.[1] as RequestInit | undefined;
+    const init = globalFetch.mock.calls[0]?.[1];
     expect(init?.keepalive).toBeUndefined();
     vi.unstubAllGlobals();
   });
