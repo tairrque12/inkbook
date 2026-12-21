@@ -214,13 +214,16 @@ describe("$exception before_send scrubbing", () => {
         $referrer: "https://google.com/search?q=inkbook#results",
         $initial_referrer: "https://ref.example/path?utm=1",
         $session_entry_url: "https://www.ink-book.com/?ref=abc",
+        $session_entry_referrer: "https://example.com/?secret=private#x",
         email: "artist@example.com",
         password: "hunter2",
         phone: "+15551212",
-        token: "secret-token",
+        // SDK-owned project token must survive top-level scrubbing.
+        token: "phc_test_unit_key",
         safe_flag: "ok",
         $set: {
           email: "nested@example.com",
+          token: "user-secret-token",
           plan: "pro",
         },
       },
@@ -234,15 +237,19 @@ describe("$exception before_send scrubbing", () => {
       $referrer: "https://google.com/search",
       $initial_referrer: "https://ref.example/path",
       $session_entry_url: "https://www.ink-book.com/",
+      $session_entry_referrer: "https://example.com/",
+      token: "phc_test_unit_key",
       safe_flag: "ok",
       $set: { plan: "pro" },
     });
     expect(scrubbed?.properties).not.toHaveProperty("email");
     expect(scrubbed?.properties).not.toHaveProperty("password");
     expect(scrubbed?.properties).not.toHaveProperty("phone");
-    expect(scrubbed?.properties).not.toHaveProperty("token");
     expect(
       (scrubbed?.properties?.["$set"] as Record<string, unknown>)?.email
+    ).toBeUndefined();
+    expect(
+      (scrubbed?.properties?.["$set"] as Record<string, unknown>)?.token
     ).toBeUndefined();
 
     for (const key of ["email", "password", "phone", "token"] as const) {

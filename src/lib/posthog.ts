@@ -60,6 +60,7 @@ export const POSTHOG_EXCEPTION_URL_KEYS = [
   "$referrer",
   "$initial_referrer",
   "$session_entry_url",
+  "$session_entry_referrer",
   "$exception_source",
 ] as const;
 
@@ -230,7 +231,10 @@ export function scrubExceptionMessageText(text: string): string {
   return scrubbed;
 }
 
-function scrubPiiKeys(value: unknown): unknown {
+function scrubPiiKeys(
+  value: unknown,
+  options: { preserveTopLevelToken?: boolean } = {}
+): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => scrubPiiKeys(item));
   }
@@ -241,9 +245,15 @@ function scrubPiiKeys(value: unknown): unknown {
   const input = value as Record<string, unknown>;
   const output: Record<string, unknown> = {};
   for (const [key, nested] of Object.entries(input)) {
-    if (EXCEPTION_PII_KEY_SET.has(key.toLowerCase())) {
+    const lower = key.toLowerCase();
+    if (EXCEPTION_PII_KEY_SET.has(lower)) {
+      // PostHog browser SDK requires top-level `token` (project key) for ingest.
+      if (options.preserveTopLevelToken && lower === "token") {
+        output[key] = nested;
+      }
       continue;
     }
+    // Nested objects never preserve SDK token — scrub application secrets fully.
     output[key] = scrubPiiKeys(nested);
   }
   return output;
@@ -305,7 +315,9 @@ export function scrubExceptionCapture(
   event: PostHogCaptureResult
 ): PostHogCaptureResult {
   const properties = {
-    ...(scrubPiiKeys(event.properties ?? {}) as Record<string, unknown>),
+    ...(scrubPiiKeys(event.properties ?? {}, {
+      preserveTopLevelToken: true,
+    }) as Record<string, unknown>),
   };
 
   for (const key of POSTHOG_EXCEPTION_URL_KEYS) {
