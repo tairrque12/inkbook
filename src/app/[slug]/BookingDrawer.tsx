@@ -16,6 +16,7 @@ import {
 } from "@/lib/piece-caption";
 import { buildRollingMonths, formatOpenDateChip } from "@/lib/live-availability";
 import { localDateKey } from "./UpcomingDates";
+import { captureBookingRequestSubmitted } from "@/lib/posthog";
 import { MultiMonthCalendar } from "./MultiMonthCalendar";
 
 const FOCUSABLE =
@@ -375,6 +376,8 @@ export function BookingDrawer({
         throw new Error(data?.error || "Failed to send request");
       }
       if (session !== submitSession.current) return;
+      // Zero-PII conversion event — artist slug only (no client email/name/phone/notes).
+      captureBookingRequestSubmitted({ slug: artistSlug });
       setSentRecap({
         artistName,
         dateLabel: flexible

@@ -5,16 +5,29 @@ import {
   POSTHOG_EXCLUDED_ROOTS,
   POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS,
   POSTHOG_EXCEPTION_PII_KEYS,
+  POSTHOG_NO_SESSION_RECORDING_ROOTS,
+  POSTHOG_SAFE_SEARCH_CHIPS,
   DEFAULT_POSTHOG_HOST,
   applyPostHogRoutePolicy,
   bootstrapPostHog,
+  captureArtistProfileViewed,
+  captureArtistSearchFiltered,
+  captureArtistSignupStarted,
+  captureArtistSignupSubmitted,
+  captureBookingRequestStarted,
+  captureBookingRequestSubmitted,
+  capturePostHogEvent,
   ensurePostHogStub,
   getPostHogInitConfig,
+  identifyPostHogUser,
   initializePostHogClient,
+  isPostHogCaptureHost,
   isPostHogExcludedPath,
   isPostHogExceptionExcludedPath,
+  isPostHogNoSessionRecordingPath,
   posthogBeforeSend,
   registerPostHogAppProperty,
+  resetPostHogUser,
   resolvePostHogHost,
   resolvePostHogKey,
   normalizePostHogPath,
@@ -23,6 +36,7 @@ import {
   scrubExceptionList,
   scrubExceptionMessageText,
   shouldLoadPostHog,
+  stampPostHogAppProperty,
   stripUrlQueryAndHash,
   type PostHogCaptureResult,
   type PostHogClient,
@@ -36,8 +50,6 @@ describe("isPostHogExcludedPath", () => {
     "/admin/studio/settings",
     "/dashboard",
     "/dashboard/studio",
-    "/login",
-    "/signup",
     "/onboarding",
     "/onboarding/studio/step-1",
     "/welcome",
@@ -46,30 +58,65 @@ describe("isPostHogExcludedPath", () => {
     expect(isPostHogExcludedPath(path)).toBe(true);
   });
 
-  it.each(["/", "/studio-slug", "/artists", "/tattoo-booking-software", "/privacy", "/miguel"])(
-    "allows public route %s",
-    (path) => {
-      expect(isPostHogExcludedPath(path)).toBe(false);
-    }
-  );
+  it.each([
+    "/",
+    "/studio-slug",
+    "/artists",
+    "/tattoo-booking-software",
+    "/privacy",
+    "/miguel",
+    "/login",
+    "/signup",
+  ])("allows public or auth-conversion route %s", (path) => {
+    expect(isPostHogExcludedPath(path)).toBe(false);
+  });
 
   it("treats trailing slashes and query/hash as the same path", () => {
     expect(isPostHogExcludedPath("/admin/")).toBe(true);
     expect(isPostHogExcludedPath("/dashboard/studio/?x=1")).toBe(true);
-    expect(isPostHogExcludedPath("/login#form")).toBe(true);
     expect(isPostHogExcludedPath("/artists/?q=neo")).toBe(false);
   });
 
   it("does not treat similar public prefixes as excluded", () => {
     expect(isPostHogExcludedPath("/administrator")).toBe(false);
-    expect(isPostHogExcludedPath("/login-help")).toBe(false);
     expect(isPostHogExcludedPath("/welcome-pack")).toBe(false);
   });
 
-  it("lists every required excluded root", () => {
+  it("lists every required fully excluded root (admin always included)", () => {
     expect([...POSTHOG_EXCLUDED_ROOTS].sort()).toEqual(
-      ["/admin", "/dashboard", "/login", "/onboarding", "/signup", "/welcome"].sort()
+      ["/admin", "/dashboard", "/onboarding", "/welcome"].sort()
     );
+    expect(POSTHOG_EXCLUDED_ROOTS).toContain("/admin");
+  });
+
+  it("keeps login/signup as no-session-recording (events allowed)", () => {
+    expect([...POSTHOG_NO_SESSION_RECORDING_ROOTS].sort()).toEqual(
+      ["/login", "/signup"].sort()
+    );
+    expect(isPostHogNoSessionRecordingPath("/login")).toBe(true);
+    expect(isPostHogNoSessionRecordingPath("/signup")).toBe(true);
+    expect(isPostHogNoSessionRecordingPath("/admin")).toBe(true);
+    expect(isPostHogNoSessionRecordingPath("/artists")).toBe(false);
+  });
+});
+
+describe("isPostHogCaptureHost", () => {
+  it("skips localhost, 127.0.0.1, and *.vercel.app", () => {
+    expect(isPostHogCaptureHost("localhost")).toBe(false);
+    expect(isPostHogCaptureHost("127.0.0.1")).toBe(false);
+    expect(isPostHogCaptureHost("inkbook-git-main.vercel.app")).toBe(false);
+    expect(isPostHogCaptureHost("preview-abc.vercel.app")).toBe(false);
+  });
+
+  it("allows production hosts when a key would be set", () => {
+    expect(isPostHogCaptureHost("www.ink-book.com")).toBe(true);
+    expect(isPostHogCaptureHost("ink-book.com")).toBe(true);
+  });
+
+  it("rejects blank / missing hostnames", () => {
+    expect(isPostHogCaptureHost("")).toBe(false);
+    expect(isPostHogCaptureHost("   ")).toBe(false);
+    expect(isPostHogCaptureHost(undefined)).toBe(false);
   });
 });
 
@@ -99,7 +146,7 @@ describe("env + init config", () => {
     );
   });
 
-  it("builds init config with required product flags + masked inputs + exception capture", () => {
+  it("builds init config with required product flags + masked inputs + exception capture + replay", () => {
     const config = getPostHogInitConfig("https://us.i.posthog.com");
     expect(config).toMatchObject({
       api_host: "https://us.i.posthog.com",
@@ -108,19 +155,39 @@ describe("env + init config", () => {
       capture_pageleave: true,
       enable_heatmaps: true,
       capture_exceptions: true,
+      disable_session_recording: false,
+      person_profiles: "identified_only",
       session_recording: { maskAllInputs: true },
     });
     expect(config.before_send).toBe(posthogBeforeSend);
     expect(POSTHOG_APP_PROPERTY).toEqual({ app: "inkbook" });
+    // No person_profiles / init flag that would block replay or identify.
+    expect(config).not.toHaveProperty("advanced_disable_decide");
   });
 
-  it("shouldLoadPostHog is false without key or on excluded paths", () => {
-    expect(shouldLoadPostHog("/", undefined)).toBe(false);
-    expect(shouldLoadPostHog("/admin/studio", "phc_test_unit_key")).toBe(false);
-    expect(shouldLoadPostHog("/", "phc_test_unit_key")).toBe(true);
+  it("shouldLoadPostHog is false without key, on excluded paths, or non-prod hosts", () => {
+    expect(shouldLoadPostHog("/", undefined, "www.ink-book.com")).toBe(false);
+    expect(
+      shouldLoadPostHog("/admin/studio", "phc_test_unit_key", "www.ink-book.com")
+    ).toBe(false);
+    expect(
+      shouldLoadPostHog("/", "phc_test_unit_key", "localhost")
+    ).toBe(false);
+    expect(
+      shouldLoadPostHog("/", "phc_test_unit_key", "127.0.0.1")
+    ).toBe(false);
+    expect(
+      shouldLoadPostHog("/", "phc_test_unit_key", "inkbook.vercel.app")
+    ).toBe(false);
+    expect(
+      shouldLoadPostHog("/", "phc_test_unit_key", "www.ink-book.com")
+    ).toBe(true);
+    expect(
+      shouldLoadPostHog("/signup", "phc_test_unit_key", "www.ink-book.com")
+    ).toBe(true);
   });
 
-  it("passes capture_exceptions: true when NEXT_PUBLIC_POSTHOG_KEY is configured", () => {
+  it("passes capture_exceptions + replay flags when NEXT_PUBLIC_POSTHOG_KEY is configured", () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     expect(resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBe(
       "phc_test_unit_key"
@@ -140,6 +207,8 @@ describe("env + init config", () => {
       "phc_test_unit_key",
       expect.objectContaining({
         capture_exceptions: true,
+        disable_session_recording: false,
+        person_profiles: "identified_only",
         before_send: posthogBeforeSend,
         session_recording: { maskAllInputs: true },
       })
@@ -150,9 +219,13 @@ describe("env + init config", () => {
   it("clean no-op when NEXT_PUBLIC_POSTHOG_KEY is unset (direct process.env read)", () => {
     delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
     expect(resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBeUndefined();
-    expect(shouldLoadPostHog("/", process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBe(
-      false
-    );
+    expect(
+      shouldLoadPostHog(
+        "/",
+        process.env.NEXT_PUBLIC_POSTHOG_KEY,
+        "www.ink-book.com"
+      )
+    ).toBe(false);
 
     // Gate: bootstrap/register must not run when key is unset.
     const posthog: PostHogClient = {
@@ -177,6 +250,7 @@ describe("$exception before_send scrubbing", () => {
     expect(isPostHogExceptionExcludedPath("/api/contact")).toBe(true);
     expect(isPostHogExceptionExcludedPath("/dashboard")).toBe(true);
     expect(isPostHogExceptionExcludedPath("/login")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/signup")).toBe(true);
     expect(isPostHogExceptionExcludedPath("/artists")).toBe(false);
     // Loading exclusion still omits /api (page analytics can run on public pages).
     expect(isPostHogExcludedPath("/api/contact")).toBe(false);
@@ -206,18 +280,35 @@ describe("$exception before_send scrubbing", () => {
     }
   });
 
-  it("passes non-exception events through unchanged (including app super property)", () => {
+  it("stamps app: inkbook on every event via before_send (register + fallback)", () => {
     const pageview: PostHogCaptureResult = {
       event: "$pageview",
       properties: {
         $current_url: "https://www.ink-book.com/artists?q=neo#top",
         email: "keep@example.com",
-        app: "inkbook",
       },
     };
-    expect(posthogBeforeSend(pageview)).toBe(pageview);
-    expect(posthogBeforeSend(pageview)?.properties?.app).toBe("inkbook");
+    const stamped = posthogBeforeSend(pageview);
+    expect(stamped).not.toBe(pageview);
+    expect(stamped?.properties?.app).toBe("inkbook");
+    expect(stamped?.properties?.email).toBe("keep@example.com");
+
+    const optIn = posthogBeforeSend({
+      event: "$opt_in",
+      properties: {},
+    });
+    expect(optIn?.properties?.app).toBe("inkbook");
+
     expect(posthogBeforeSend(null)).toBeNull();
+    expect(
+      stampPostHogAppProperty({ event: "$pageview", properties: {} }).properties
+        ?.app
+    ).toBe("inkbook");
+  });
+
+  it("never lets an event leave without app even if properties omitted", () => {
+    const result = posthogBeforeSend({ event: "$pageview" });
+    expect(result?.properties).toEqual({ app: "inkbook" });
   });
 
   it("strips URL query/hash and PII keys from $exception payloads", () => {
@@ -548,7 +639,7 @@ describe("initializePostHogClient + route policy", () => {
     expect(posthog.register).toHaveBeenCalledWith({ app: "inkbook" });
   });
 
-  it("stops recording and opts out on excluded routes", () => {
+  it("stops recording and opts out on excluded routes (admin included)", () => {
     const posthog: PostHogClient = {
       init: vi.fn(),
       register: vi.fn(),
@@ -563,6 +654,36 @@ describe("initializePostHogClient + route policy", () => {
     expect(posthog.stopSessionRecording).toHaveBeenCalledOnce();
     expect(posthog.opt_out_capturing).toHaveBeenCalledOnce();
     expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
+
+    vi.mocked(posthog.stopSessionRecording!).mockClear();
+    vi.mocked(posthog.opt_out_capturing!).mockClear();
+    applyPostHogRoutePolicy(posthog, "/admin/studio");
+    expect(posthog.stopSessionRecording).toHaveBeenCalledOnce();
+    expect(posthog.opt_out_capturing).toHaveBeenCalledOnce();
+  });
+
+  it("opts in for signup/login conversion events but keeps Session Replay off", () => {
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      stopSessionRecording: vi.fn(),
+      opt_out_capturing: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      startSessionRecording: vi.fn(),
+    };
+
+    applyPostHogRoutePolicy(posthog, "/signup");
+    expect(posthog.opt_in_capturing).toHaveBeenCalledOnce();
+    expect(posthog.stopSessionRecording).toHaveBeenCalledOnce();
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
+    expect(posthog.opt_out_capturing).not.toHaveBeenCalled();
+
+    vi.mocked(posthog.opt_in_capturing!).mockClear();
+    vi.mocked(posthog.stopSessionRecording!).mockClear();
+    applyPostHogRoutePolicy(posthog, "/login");
+    expect(posthog.opt_in_capturing).toHaveBeenCalledOnce();
+    expect(posthog.stopSessionRecording).toHaveBeenCalledOnce();
+    expect(posthog.startSessionRecording).not.toHaveBeenCalled();
   });
 
   it("opts back in and resumes recording on a public route even when the stub cannot report opt-out", () => {
@@ -689,5 +810,134 @@ describe("ensurePostHogStub + bootstrapPostHog", () => {
     expect(script).not.toBeNull();
     expect(script?.parentNode).toBe(document.head);
     appendSpy.mockRestore();
+  });
+});
+
+describe("conversion events + privacy-safe identify (zero PII)", () => {
+  beforeEach(() => {
+    delete (window as PostHogWindow).posthog;
+  });
+
+  afterEach(() => {
+    delete (window as PostHogWindow).posthog;
+  });
+
+  function mockClient(): PostHogClient {
+    const client: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      capture: vi.fn(),
+      identify: vi.fn(),
+      reset: vi.fn(),
+    };
+    (window as PostHogWindow).posthog = client;
+    return client;
+  }
+
+  it("captures core conversion events with zero PII payloads", () => {
+    const client = mockClient();
+
+    captureArtistSearchFiltered({
+      filter_key: "chip",
+      filter_value: "Realism",
+      filter_kind: "style",
+      result_count: 3,
+    });
+    captureArtistProfileViewed({ slug: "miguel", id: "uuid-1" });
+    captureBookingRequestStarted({ slug: "miguel" });
+    captureBookingRequestSubmitted({ slug: "miguel", id: "uuid-1" });
+    captureArtistSignupStarted();
+    captureArtistSignupSubmitted();
+
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_search_filtered",
+      expect.objectContaining({
+        app: "inkbook",
+        filter_key: "chip",
+        filter_value: "Realism",
+        filter_kind: "style",
+        result_count: 3,
+      })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_profile_viewed",
+      expect.objectContaining({
+        app: "inkbook",
+        artist_slug: "miguel",
+        artist_id: "uuid-1",
+      })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "booking_request_started",
+      expect.objectContaining({ artist_slug: "miguel", app: "inkbook" })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "booking_request_submitted",
+      expect.objectContaining({
+        artist_slug: "miguel",
+        artist_id: "uuid-1",
+        app: "inkbook",
+      })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_signup_started",
+      expect.objectContaining({ app: "inkbook" })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_signup_submitted",
+      expect.objectContaining({ app: "inkbook" })
+    );
+
+    for (const [, props] of vi.mocked(client.capture!).mock.calls) {
+      const keys = Object.keys(props ?? {});
+      expect(keys).not.toEqual(
+        expect.arrayContaining([
+          "email",
+          "name",
+          "phone",
+          "password",
+          "notes",
+          "message",
+        ])
+      );
+      expect(JSON.stringify(props)).not.toMatch(/@/);
+    }
+  });
+
+  it("refuses free-text search filters that are not known safe chips", () => {
+    const client = mockClient();
+    captureArtistSearchFiltered({
+      filter_key: "text",
+      filter_value: "miguel@example.com",
+    });
+    expect(client.capture).not.toHaveBeenCalled();
+
+    captureArtistSearchFiltered({
+      filter_key: "chip",
+      filter_value: POSTHOG_SAFE_SEARCH_CHIPS[0],
+      filter_kind: "city",
+    });
+    expect(client.capture).toHaveBeenCalledOnce();
+  });
+
+  it("identify uses opaque id only; reset clears on logout", () => {
+    const client = mockClient();
+    identifyPostHogUser("  user-uuid-abc  ");
+    expect(client.identify).toHaveBeenCalledWith("user-uuid-abc");
+    identifyPostHogUser("");
+    identifyPostHogUser("   ");
+    expect(client.identify).toHaveBeenCalledTimes(1);
+
+    resetPostHogUser();
+    expect(client.reset).toHaveBeenCalledOnce();
+  });
+
+  it("capture helpers fail open when posthog is missing", () => {
+    expect(() => capturePostHogEvent("noop")).not.toThrow();
+    expect(() => identifyPostHogUser("x")).not.toThrow();
+    expect(() => resetPostHogUser()).not.toThrow();
+    expect(() => captureArtistProfileViewed({ slug: "" })).not.toThrow();
+    expect(() => captureBookingRequestStarted({ slug: "  " })).not.toThrow();
+    expect(() => captureBookingRequestSubmitted({ slug: "" })).not.toThrow();
   });
 });

@@ -9,6 +9,17 @@ vi.mock("next/navigation", () => ({
   usePathname: () => usePathname(),
 }));
 
+function stubProductionHost() {
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: {
+      ...window.location,
+      hostname: "www.ink-book.com",
+      pathname: window.location.pathname || "/",
+    },
+  });
+}
+
 describe("PostHogAnalytics", () => {
   const originalKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   const originalHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -21,6 +32,13 @@ describe("PostHogAnalytics", () => {
     document
       .querySelectorAll('script[data-posthog="array"]')
       .forEach((node) => node.remove());
+    stubProductionHost();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ authenticated: false, slug: null, id: null }),
+      }))
+    );
     vi.resetModules();
   });
 
@@ -37,6 +55,7 @@ describe("PostHogAnalytics", () => {
       configurable: true,
       value: "complete",
     });
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -106,6 +125,8 @@ describe("PostHogAnalytics", () => {
       capture_pageleave: true,
       enable_heatmaps: true,
       capture_exceptions: true,
+      disable_session_recording: false,
+      person_profiles: "identified_only",
       session_recording: { maskAllInputs: true },
       api_host: "https://us.i.posthog.com",
     });
@@ -226,7 +247,7 @@ describe("PostHogAnalytics", () => {
       expect(mock.init).toHaveBeenCalled();
     });
 
-    usePathname.mockReturnValue("/login");
+    usePathname.mockReturnValue("/admin/studio");
     rerender(<PostHogAnalytics />);
 
     const loaded = vi.mocked(mock.init).mock.calls[0]?.[1]?.loaded;
@@ -239,6 +260,65 @@ describe("PostHogAnalytics", () => {
     expect(mock.register).toHaveBeenCalledWith({ app: "inkbook" });
     expect(mock.stopSessionRecording).toHaveBeenCalled();
     expect(mock.opt_out_capturing).toHaveBeenCalled();
+  });
+
+  it("skips init on localhost even when a key is set", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "localhost", pathname: "/" },
+    });
+    usePathname.mockReturnValue("/");
+
+    const mock: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    (window as PostHogWindow).posthog = mock;
+
+    const { PostHogAnalytics } = await import("./PostHogAnalytics");
+    render(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.init).not.toHaveBeenCalled();
+    });
+  });
+
+  it("identifies authenticated users with opaque id only from /api/auth/me", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    usePathname.mockReturnValue("/");
+
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => ({
+        authenticated: true,
+        slug: "miguel",
+        id: "opaque-user-uuid",
+      }),
+    } as Response);
+
+    const mock: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      capture: vi.fn(),
+      identify: vi.fn(),
+      stopSessionRecording: vi.fn(),
+      startSessionRecording: vi.fn(),
+      opt_out_capturing: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      has_opted_out_capturing: vi.fn(() => false),
+    };
+    (window as PostHogWindow).posthog = mock;
+
+    const { PostHogAnalytics } = await import("./PostHogAnalytics");
+    render(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.identify).toHaveBeenCalledWith("opaque-user-uuid");
+    });
+    expect(mock.identify).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(mock.identify!).mock.calls)).not.toMatch(
+      /@|email|phone/i
+    );
   });
 
   it("captures $pageview on client navigation between public routes", async () => {
@@ -344,7 +424,7 @@ describe("PostHogAnalytics", () => {
     vi.doUnmock("@/lib/posthog-metrics");
   });
 
-  it("waits for window load before emitting page_load_ms when readyState is not complete", async () => {
+  it("waits for window load then defers with setTimeout(0) before emitting page_load_ms", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     usePathname.mockReturnValue("/artists");
 
@@ -382,6 +462,7 @@ describe("PostHogAnalytics", () => {
     };
     (window as PostHogWindow).posthog = mock;
 
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { PostHogAnalytics } = await import("./PostHogAnalytics");
     render(<PostHogAnalytics />);
 
@@ -393,11 +474,16 @@ describe("PostHogAnalytics", () => {
     loadTiming.durationMs = 412;
     readyState = "complete";
     window.dispatchEvent(new Event("load"));
+    // load listener defers readNavigationLoadMs + emit via setTimeout(0)
+    expect(emitPageLoadMetric).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(0);
 
     await waitFor(() => {
       expect(emitPageLoadMetric).toHaveBeenCalledWith("/artists", 412);
     });
     expect(emitPageLoadMetric).toHaveBeenCalledTimes(1);
+    expect(readNavigationLoadMs).toHaveBeenCalled();
+    vi.useRealTimers();
     vi.doUnmock("@/lib/posthog-metrics");
   });
 

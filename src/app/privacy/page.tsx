@@ -55,10 +55,10 @@ export default function PrivacyPage() {
               What we exclude
             </h2>
             <p>
-              PostHog does not load or capture on private, admin, dashboard,
-              onboarding, welcome, login, or signup routes. If you navigate from
-              a public page into one of those areas, capturing and session
-              recording stop.
+              PostHog does not load or capture on private admin, dashboard,
+              onboarding, or welcome routes. Session replay stays off on login
+              and signup pages (password forms). If you navigate from a public
+              page into an excluded area, capturing and session recording stop.
             </p>
           </section>
 
@@ -69,6 +69,7 @@ export default function PrivacyPage() {
             <p>
               When session recording is enabled on public pages, form inputs are
               masked so typed values are not stored in clear text in replays.
+              Login and signup never enable session replay.
             </p>
           </section>
 

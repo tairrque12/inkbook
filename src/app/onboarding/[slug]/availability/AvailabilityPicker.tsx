@@ -8,6 +8,7 @@ import {
   getPendingSignupPassword,
   clearPendingSignupPassword,
 } from "@/lib/onboarding-store";
+import { identifyPostHogUser } from "@/lib/posthog";
 
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
@@ -153,6 +154,10 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
     }
 
     const artistSlug = signupJson.slug as string;
+    // Privacy-safe identify after account create (opaque id only).
+    if (typeof signupJson.id === "string" && signupJson.id.trim()) {
+      identifyPostHogUser(signupJson.id);
+    }
 
     // 3. Save profile + availability in one PATCH
     setStatusMsg("Saving your profile…");

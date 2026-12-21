@@ -3,6 +3,10 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import Link from "next/link";
 import { formatCityDisplay } from "@/lib/format-city";
+import {
+  POSTHOG_SAFE_SEARCH_CHIPS,
+  captureArtistSearchFiltered,
+} from "@/lib/posthog";
 import { ArrowIcon, SearchIcon } from "./icons";
 
 export interface DirectoryArtist {
@@ -15,13 +19,13 @@ export interface DirectoryArtist {
   portfolioCount?: number;
 }
 
-const HERO_CHIPS = [
-  "Austin, TX",
-  "Realism",
-  "Black & Grey",
-  "Portrait",
-  "Fine Line",
-] as const;
+const HERO_CHIPS = POSTHOG_SAFE_SEARCH_CHIPS;
+
+function chipFilterKind(
+  chip: (typeof HERO_CHIPS)[number]
+): "city" | "style" {
+  return chip.includes(",") ? "city" : "style";
+}
 
 function artistMonogram(name: string): string {
   const trimmed = name.trim();
@@ -64,9 +68,23 @@ export function SearchArtists({
 
   const showResults = !isHero || query.trim().length > 0;
 
-  function applyChip(value: string) {
+  function applyChip(value: (typeof HERO_CHIPS)[number]) {
     setQuery(value);
     inputRef.current?.focus();
+    // Non-PII chip metadata only — never forward free-text queries.
+    const q = value.toLowerCase();
+    const resultCount = all.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.location.toLowerCase().includes(q) ||
+        a.styles.some((s) => s.toLowerCase().includes(q))
+    ).length;
+    captureArtistSearchFiltered({
+      filter_key: "chip",
+      filter_value: value,
+      filter_kind: chipFilterKind(value),
+      result_count: resultCount,
+    });
   }
 
   function onSearchSubmit(e: FormEvent) {

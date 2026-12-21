@@ -7,14 +7,33 @@ export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
 
 export const POSTHOG_APP_PROPERTY = { app: "inkbook" } as const;
 
-/** Exact roots (and anything under them) where PostHog must never capture. */
+/**
+ * Exact roots (and anything under them) where PostHog must never capture
+ * (full opt-out + no session recording). `/admin` is always included.
+ */
 export const POSTHOG_EXCLUDED_ROOTS = [
   "/admin",
   "/dashboard",
-  "/login",
-  "/signup",
   "/onboarding",
   "/welcome",
+] as const;
+
+/**
+ * Auth conversion routes: allow explicit product events + identify, but never
+ * session-record password/PII form keystrokes.
+ */
+export const POSTHOG_NO_SESSION_RECORDING_ROOTS = [
+  "/login",
+  "/signup",
+] as const;
+
+/** Known non-PII hero search chips (style / city metadata only). */
+export const POSTHOG_SAFE_SEARCH_CHIPS = [
+  "Austin, TX",
+  "Realism",
+  "Black & Grey",
+  "Portrait",
+  "Fine Line",
 ] as const;
 
 /**
@@ -81,6 +100,10 @@ export type PostHogInitConfig = {
   capture_pageleave: true;
   enable_heatmaps: true;
   capture_exceptions: true;
+  /** Explicitly enable Session Replay (never leave this true/undefined-as-off). */
+  disable_session_recording: false;
+  /** Anonymous visitors stay anonymous; identify() creates person profiles. */
+  person_profiles: "identified_only";
   session_recording: { maskAllInputs: true };
   before_send: (
     event: PostHogCaptureResult | null
@@ -94,6 +117,8 @@ export type PostHogClient = {
   init: (key: string, config: PostHogInitConfig) => void;
   register: (props: Record<string, string>) => void;
   capture?: (event: string, properties?: Record<string, unknown>) => void;
+  identify?: (distinctId: string) => void;
+  reset?: () => void;
   stopSessionRecording?: () => void;
   startSessionRecording?: () => void;
   opt_out_capturing?: () => void;
@@ -130,7 +155,7 @@ function matchesExcludedRoots(
 }
 
 /**
- * True for excluded private/auth routes: exact match or prefix + `/`.
+ * True for fully excluded private routes: exact match or prefix + `/`.
  * Query/hash are ignored. Trailing slashes (except `/`) are normalized away.
  */
 export function isPostHogExcludedPath(pathname: string): boolean {
@@ -141,13 +166,44 @@ export function isPostHogExcludedPath(pathname: string): boolean {
 }
 
 /**
+ * True for auth routes where Session Replay must stay off while product
+ * conversion events (signup/login) are still allowed.
+ */
+export function isPostHogNoSessionRecordingPath(pathname: string): boolean {
+  const path = normalizePostHogPath(pathname);
+  return (
+    matchesExcludedRoots(path, POSTHOG_NO_SESSION_RECORDING_ROOTS) ||
+    isPostHogExcludedPath(path)
+  );
+}
+
+/**
+ * Hosts where PostHog capture + OTLP metrics are allowed.
+ * Non-production: localhost, 127.0.0.1, and *.vercel.app previews → skip.
+ */
+export function isPostHogCaptureHost(
+  hostname: string | undefined = typeof window !== "undefined"
+    ? window.location?.hostname
+    : undefined
+): boolean {
+  if (!hostname) return false;
+  const host = hostname.trim().toLowerCase().split(":")[0] ?? "";
+  if (!host) return false;
+  if (host === "localhost" || host === "127.0.0.1") return false;
+  if (host.endsWith(".vercel.app")) return false;
+  return true;
+}
+
+/**
  * True when an `$exception` event should be dropped for the given path.
- * Includes every {@link POSTHOG_EXCLUDED_ROOTS} root plus `/api`.
+ * Includes every {@link POSTHOG_EXCLUDED_ROOTS} root, auth conversion routes
+ * (`/login`, `/signup`), plus `/api`.
  */
 export function isPostHogExceptionExcludedPath(pathname: string): boolean {
   const path = normalizePostHogPath(pathname);
   return (
     matchesExcludedRoots(path, POSTHOG_EXCLUDED_ROOTS) ||
+    matchesExcludedRoots(path, POSTHOG_NO_SESSION_RECORDING_ROOTS) ||
     matchesExcludedRoots(path, POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS)
   );
 }
@@ -346,22 +402,44 @@ export function scrubExceptionCapture(
 }
 
 /**
- * PostHog `before_send` hook: drop `$exception` on excluded routes and scrub
- * remaining exception payloads. Non-exception events pass through untouched.
+ * Ensure every outbound event carries `app: "inkbook"` (super-property fallback
+ * if `register()` raced the first `$pageview` / `$opt_in` / autocapture).
+ */
+export function stampPostHogAppProperty(
+  event: PostHogCaptureResult
+): PostHogCaptureResult {
+  return {
+    ...event,
+    properties: {
+      ...(event.properties ?? {}),
+      ...POSTHOG_APP_PROPERTY,
+    },
+  };
+}
+
+/**
+ * PostHog `before_send` hook: stamp `app`, drop `$exception` on excluded routes,
+ * and scrub remaining exception payloads.
  */
 export function posthogBeforeSend(
   event: PostHogCaptureResult | null
 ): PostHogCaptureResult | null {
-  if (!event || event.event !== "$exception") {
-    return event;
+  if (!event) {
+    return null;
   }
 
-  const pathname = resolveExceptionPathname(event.properties);
+  const stamped = stampPostHogAppProperty(event);
+
+  if (stamped.event !== "$exception") {
+    return stamped;
+  }
+
+  const pathname = resolveExceptionPathname(stamped.properties);
   if (isPostHogExceptionExcludedPath(pathname)) {
     return null;
   }
 
-  return scrubExceptionCapture(event);
+  return scrubExceptionCapture(stamped);
 }
 
 /**
@@ -397,6 +475,8 @@ export function getPostHogInitConfig(
     capture_pageleave: true,
     enable_heatmaps: true,
     capture_exceptions: true,
+    disable_session_recording: false,
+    person_profiles: "identified_only",
     session_recording: { maskAllInputs: true },
     before_send: posthogBeforeSend,
   };
@@ -404,15 +484,21 @@ export function getPostHogInitConfig(
 
 export function shouldLoadPostHog(
   pathname: string,
-  key: string | undefined
+  key: string | undefined,
+  hostname?: string
 ): boolean {
-  return Boolean(key) && !isPostHogExcludedPath(pathname);
+  return (
+    Boolean(key) &&
+    isPostHogCaptureHost(hostname) &&
+    !isPostHogExcludedPath(pathname)
+  );
 }
 
 /**
  * Apply capture policy for the current route after PostHog is available.
- * On excluded routes: stop session recording and opt out of capturing.
- * On public routes: always opt back in and resume recording.
+ * - Fully excluded (`/admin`, dashboard, …): stop recording + opt out.
+ * - Auth conversion (`/login`, `/signup`): opt in for events, recording off.
+ * - Public routes: opt in and resume recording.
  *
  * Do not gate the public branch on `has_opted_out_capturing()` — the loading
  * stub only enqueues that call and returns `undefined`, and PostHog persists
@@ -429,6 +515,12 @@ export function applyPostHogRoutePolicy(
   }
 
   posthog.opt_in_capturing?.();
+
+  if (isPostHogNoSessionRecordingPath(pathname)) {
+    posthog.stopSessionRecording?.();
+    return;
+  }
+
   posthog.startSessionRecording?.();
 }
 
@@ -557,4 +649,150 @@ export function bootstrapPostHog(
     initializePostHogClient(client, key, apiHost, loaded);
   }
   return client;
+}
+
+function getBrowserPostHog(
+  win: PostHogWindow = typeof window !== "undefined"
+    ? (window as PostHogWindow)
+    : (undefined as unknown as PostHogWindow)
+): PostHogClient | undefined {
+  if (!win?.posthog) return undefined;
+  return win.posthog;
+}
+
+/**
+ * Fail-open product event capture. Never throws; no-ops without a client.
+ * Callers must pass zero-PII properties only.
+ */
+export function capturePostHogEvent(
+  event: string,
+  properties?: Record<string, unknown>,
+  win: PostHogWindow = typeof window !== "undefined"
+    ? (window as PostHogWindow)
+    : (undefined as unknown as PostHogWindow)
+): void {
+  const client = getBrowserPostHog(win);
+  client?.capture?.(event, {
+    ...POSTHOG_APP_PROPERTY,
+    ...(properties ?? {}),
+  });
+}
+
+/**
+ * Privacy-safe identify: opaque internal user id only — never email/name/phone
+ * or other PII traits.
+ */
+export function identifyPostHogUser(
+  internalUserId: string,
+  win: PostHogWindow = typeof window !== "undefined"
+    ? (window as PostHogWindow)
+    : (undefined as unknown as PostHogWindow)
+): void {
+  const id = internalUserId?.trim();
+  if (!id) return;
+  getBrowserPostHog(win)?.identify?.(id);
+}
+
+/** Clear identified person on logout. */
+export function resetPostHogUser(
+  win: PostHogWindow = typeof window !== "undefined"
+    ? (window as PostHogWindow)
+    : (undefined as unknown as PostHogWindow)
+): void {
+  getBrowserPostHog(win)?.reset?.();
+}
+
+export type ArtistSearchFilterKind = "style" | "city" | "chip";
+
+/**
+ * Emit `artist_search_filtered` for known non-PII chips / style / city only.
+ * Free-text queries are never forwarded (may contain names or other PII).
+ */
+export function captureArtistSearchFiltered(
+  input: {
+    filter_key: string;
+    filter_value: string;
+    filter_kind?: ArtistSearchFilterKind;
+    result_count?: number;
+  },
+  win?: PostHogWindow
+): void {
+  const filterValue = input.filter_value.trim();
+  if (!filterValue) return;
+
+  const safeChip = POSTHOG_SAFE_SEARCH_CHIPS.some(
+    (chip) => chip.toLowerCase() === filterValue.toLowerCase()
+  );
+  if (!safeChip && input.filter_kind === undefined) {
+    return;
+  }
+
+  capturePostHogEvent(
+    "artist_search_filtered",
+    {
+      filter_key: input.filter_key,
+      filter_value: filterValue,
+      ...(input.filter_kind ? { filter_kind: input.filter_kind } : {}),
+      ...(typeof input.result_count === "number"
+        ? { result_count: input.result_count }
+        : {}),
+    },
+    win
+  );
+}
+
+export function captureArtistProfileViewed(
+  artist: { slug: string; id?: string },
+  win?: PostHogWindow
+): void {
+  const slug = artist.slug?.trim();
+  if (!slug) return;
+  capturePostHogEvent(
+    "artist_profile_viewed",
+    {
+      artist_slug: slug,
+      ...(artist.id?.trim() ? { artist_id: artist.id.trim() } : {}),
+    },
+    win
+  );
+}
+
+export function captureBookingRequestStarted(
+  artist: { slug: string; id?: string },
+  win?: PostHogWindow
+): void {
+  const slug = artist.slug?.trim();
+  if (!slug) return;
+  capturePostHogEvent(
+    "booking_request_started",
+    {
+      artist_slug: slug,
+      ...(artist.id?.trim() ? { artist_id: artist.id.trim() } : {}),
+    },
+    win
+  );
+}
+
+export function captureBookingRequestSubmitted(
+  artist: { slug: string; id?: string },
+  win?: PostHogWindow
+): void {
+  const slug = artist.slug?.trim();
+  if (!slug) return;
+  capturePostHogEvent(
+    "booking_request_submitted",
+    {
+      artist_slug: slug,
+      ...(artist.id?.trim() ? { artist_id: artist.id.trim() } : {}),
+    },
+    win
+  );
+}
+
+export function captureArtistSignupStarted(win?: PostHogWindow): void {
+  capturePostHogEvent("artist_signup_started", undefined, win);
+}
+
+export function captureArtistSignupSubmitted(win?: PostHogWindow): void {
+  capturePostHogEvent("artist_signup_submitted", undefined, win);
 }

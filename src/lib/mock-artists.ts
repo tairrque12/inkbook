@@ -18,6 +18,8 @@ export interface PricingTier {
 
 export interface ArtistProfile {
   slug: string;
+  /** Opaque internal artist/user id when known (never email/name). */
+  id?: string;
   name: string;
   location: string;
   bio: string;

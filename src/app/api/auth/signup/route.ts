@@ -94,7 +94,11 @@ export const POST = withApiMetrics("/api/auth/signup", async (req: NextRequest) 
   }
 
   const token = await createSessionToken(cleanSlug);
-  const res = NextResponse.json({ slug: cleanSlug }, { status: 201 });
+  // Opaque internal user id only — never email/name/phone in the JSON body.
+  const res = NextResponse.json(
+    { slug: cleanSlug, id: authData.user.id },
+    { status: 201 }
+  );
   res.cookies.set(`${SESSION_COOKIE}-${cleanSlug}`, token, {
     httpOnly: true,
     sameSite: "lax",

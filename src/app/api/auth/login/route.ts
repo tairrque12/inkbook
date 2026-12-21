@@ -52,14 +52,25 @@ export const POST = withApiMetrics("/api/auth/login", async (req: NextRequest) =
     return NextResponse.json({ error: "No artist profile found for this account." }, { status: 404 });
   }
 
+  // Opaque internal user id only — never email/name/phone in the JSON body.
+  const userId = authData.user.id;
+
   // If they never finished onboarding, send them back there
   if (!artist.onboarding_complete) {
-    return NextResponse.json({ slug: artist.slug, onboarding_complete: false });
+    return NextResponse.json({
+      slug: artist.slug,
+      onboarding_complete: false,
+      id: userId,
+    });
   }
 
   // Set a session cookie so the dashboard can verify identity
   const token = await createSessionToken(artist.slug);
-  const res = NextResponse.json({ slug: artist.slug, onboarding_complete: true });
+  const res = NextResponse.json({
+    slug: artist.slug,
+    onboarding_complete: true,
+    id: userId,
+  });
   res.cookies.set(`${SESSION_COOKIE}-${artist.slug}`, token, {
     httpOnly: true,
     sameSite: "lax",

@@ -13,6 +13,10 @@ import { PieceSheet } from "./PieceSheet";
 import { MultiMonthCalendar } from "./MultiMonthCalendar";
 import { PricingDeposits } from "./PricingDeposits";
 import { useLiveAvailability } from "./useLiveAvailability";
+import {
+  captureArtistProfileViewed,
+  captureBookingRequestStarted,
+} from "@/lib/posthog";
 import { BookingDrawer, type BookingDrawerStep } from "./BookingDrawer";
 
 type ProfileTab = "work" | "calendar" | "about";
@@ -97,6 +101,10 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     error: availabilityError,
   } = useLiveAvailability(artist.slug, artist.availableDates);
 
+  useEffect(() => {
+    captureArtistProfileViewed({ slug: artist.slug, id: artist.id });
+  }, [artist.slug, artist.id]);
+
   const today = localDateKey(new Date());
   const upcoming = useMemo(() => upcomingDateKeys(openDates, today), [openDates, today]);
   const nextOpen = upcoming[0] ?? null;
@@ -116,12 +124,13 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     (opts?: { step?: BookingDrawerStep; flexible?: boolean }) => {
       bookTriggerRef.current =
         (document.activeElement as HTMLButtonElement | null) ?? bookTriggerRef.current;
+      captureBookingRequestStarted({ slug: artist.slug, id: artist.id });
       setBookingOpen({
         step: opts?.step ?? 1,
         flexible: opts?.flexible ?? false,
       });
     },
-    []
+    [artist.slug, artist.id]
   );
 
   const goToBooking = useCallback(() => {
