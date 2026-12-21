@@ -36,10 +36,15 @@ describe("PostHogAnalytics", () => {
     vi.restoreAllMocks();
   });
 
-  it("emits zero PostHog network work and no runtime errors when key is unset", async () => {
+  it("emits zero PostHog network work and does not call register when key is unset", async () => {
     const appendSpy = vi.spyOn(document.head, "appendChild");
     const insertSpy = vi.spyOn(Node.prototype, "insertBefore");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const register = vi.fn();
+    (window as PostHogWindow).posthog = {
+      init: vi.fn(),
+      register,
+    };
 
     const { PostHogAnalytics } = await import("./PostHogAnalytics");
     expect(() => render(<PostHogAnalytics />)).not.toThrow();
@@ -47,7 +52,8 @@ describe("PostHogAnalytics", () => {
     await waitFor(() => {
       expect(document.querySelector('script[data-posthog="array"]')).toBeNull();
     });
-    expect((window as PostHogWindow).posthog).toBeUndefined();
+    // Key unset → clean no-op: never init/register even if a stub was present.
+    expect(register).not.toHaveBeenCalled();
     expect(appendSpy).not.toHaveBeenCalled();
     // No PostHog script nodes inserted via insertBefore either.
     const insertedScripts = insertSpy.mock.calls.filter(([node]) => {
@@ -115,6 +121,8 @@ describe("PostHogAnalytics", () => {
           $pathname: "/artists",
           $current_url: "https://www.ink-book.com/artists?q=1",
           email: "x@y.z",
+          app: "inkbook",
+          token: "phc_test_unit_key",
         },
       })
     ).toMatchObject({
@@ -122,8 +130,20 @@ describe("PostHogAnalytics", () => {
       properties: {
         $pathname: "/artists",
         $current_url: "https://www.ink-book.com/artists",
+        app: "inkbook",
+        token: "phc_test_unit_key",
       },
     });
+
+    // loaded callback must re-register app after the real SDK boots.
+    const realClient: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      startSessionRecording: vi.fn(),
+    };
+    initConfig?.loaded?.(realClient);
+    expect(realClient.register).toHaveBeenCalledWith({ app: "inkbook" });
   });
 
   it("does not init on excluded routes even when a key is set", async () => {
@@ -209,8 +229,10 @@ describe("PostHogAnalytics", () => {
     expect(loaded).toEqual(expect.any(Function));
     vi.mocked(mock.stopSessionRecording!).mockClear();
     vi.mocked(mock.opt_out_capturing!).mockClear();
+    vi.mocked(mock.register).mockClear();
     loaded?.(mock);
 
+    expect(mock.register).toHaveBeenCalledWith({ app: "inkbook" });
     expect(mock.stopSessionRecording).toHaveBeenCalled();
     expect(mock.opt_out_capturing).toHaveBeenCalled();
   });

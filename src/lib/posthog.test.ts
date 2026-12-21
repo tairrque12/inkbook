@@ -14,6 +14,7 @@ import {
   isPostHogExcludedPath,
   isPostHogExceptionExcludedPath,
   posthogBeforeSend,
+  registerPostHogAppProperty,
   resolvePostHogHost,
   resolvePostHogKey,
   normalizePostHogPath,
@@ -152,6 +153,18 @@ describe("env + init config", () => {
     expect(shouldLoadPostHog("/", process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBe(
       false
     );
+
+    // Gate: bootstrap/register must not run when key is unset.
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    const key = resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY);
+    if (key) {
+      initializePostHogClient(posthog, key, DEFAULT_POSTHOG_HOST);
+    }
+    expect(posthog.init).not.toHaveBeenCalled();
+    expect(posthog.register).not.toHaveBeenCalled();
   });
 });
 
@@ -193,15 +206,17 @@ describe("$exception before_send scrubbing", () => {
     }
   });
 
-  it("passes non-exception events through unchanged", () => {
+  it("passes non-exception events through unchanged (including app super property)", () => {
     const pageview: PostHogCaptureResult = {
       event: "$pageview",
       properties: {
         $current_url: "https://www.ink-book.com/artists?q=neo#top",
         email: "keep@example.com",
+        app: "inkbook",
       },
     };
     expect(posthogBeforeSend(pageview)).toBe(pageview);
+    expect(posthogBeforeSend(pageview)?.properties?.app).toBe("inkbook");
     expect(posthogBeforeSend(null)).toBeNull();
   });
 
@@ -220,6 +235,8 @@ describe("$exception before_send scrubbing", () => {
         phone: "+15551212",
         // SDK-owned project token must survive top-level scrubbing.
         token: "phc_test_unit_key",
+        // App super property must survive exception scrubbing (not a PII key).
+        app: "inkbook",
         safe_flag: "ok",
         $set: {
           email: "nested@example.com",
@@ -239,6 +256,7 @@ describe("$exception before_send scrubbing", () => {
       $session_entry_url: "https://www.ink-book.com/",
       $session_entry_referrer: "https://example.com/",
       token: "phc_test_unit_key",
+      app: "inkbook",
       safe_flag: "ok",
       $set: { plan: "pro" },
     });
@@ -251,6 +269,7 @@ describe("$exception before_send scrubbing", () => {
     expect(
       (scrubbed?.properties?.["$set"] as Record<string, unknown>)?.token
     ).toBeUndefined();
+    expect(POSTHOG_EXCEPTION_PII_KEYS).not.toContain("app");
 
     for (const key of ["email", "password", "phone", "token"] as const) {
       expect(POSTHOG_EXCEPTION_PII_KEYS).toContain(key);
@@ -473,7 +492,7 @@ describe("$exception before_send scrubbing", () => {
 });
 
 describe("initializePostHogClient + route policy", () => {
-  it("inits with config and registers app: inkbook", () => {
+  it("inits with config and registers app: inkbook immediately after init", () => {
     const posthog: PostHogClient = {
       init: vi.fn(),
       register: vi.fn(),
@@ -483,10 +502,50 @@ describe("initializePostHogClient + route policy", () => {
 
     expect(posthog.init).toHaveBeenCalledWith(
       "phc_test_unit_key",
-      getPostHogInitConfig(DEFAULT_POSTHOG_HOST)
+      expect.objectContaining({
+        ...getPostHogInitConfig(DEFAULT_POSTHOG_HOST),
+        loaded: expect.any(Function),
+      })
     );
     expect(posthog.register).toHaveBeenCalledWith({ app: "inkbook" });
     expect(posthog.__loaded).toBe(true);
+  });
+
+  it("re-registers app: inkbook inside loaded after array.js boots", () => {
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    const loaded = vi.fn();
+
+    initializePostHogClient(
+      posthog,
+      "phc_test_unit_key",
+      DEFAULT_POSTHOG_HOST,
+      loaded
+    );
+
+    const initConfig = vi.mocked(posthog.init).mock.calls[0]?.[1];
+    expect(initConfig?.loaded).toEqual(expect.any(Function));
+
+    const realClient: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    vi.mocked(posthog.register).mockClear();
+    initConfig?.loaded?.(realClient);
+
+    expect(realClient.register).toHaveBeenCalledWith({ app: "inkbook" });
+    expect(loaded).toHaveBeenCalledWith(realClient);
+  });
+
+  it("registers app via registerPostHogAppProperty helper", () => {
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    registerPostHogAppProperty(posthog);
+    expect(posthog.register).toHaveBeenCalledWith({ app: "inkbook" });
   });
 
   it("stops recording and opts out on excluded routes", () => {
@@ -523,7 +582,7 @@ describe("initializePostHogClient + route policy", () => {
     expect(posthog.startSessionRecording).toHaveBeenCalledOnce();
   });
 
-  it("passes a loaded callback so policy can be reapplied after array.js loads", () => {
+  it("wraps a caller loaded callback so policy can be reapplied after array.js loads", () => {
     const posthog: PostHogClient = {
       init: vi.fn(),
       register: vi.fn(),
@@ -541,9 +600,14 @@ describe("initializePostHogClient + route policy", () => {
       "phc_test_unit_key",
       expect.objectContaining({
         ...getPostHogInitConfig(DEFAULT_POSTHOG_HOST),
-        loaded,
+        loaded: expect.any(Function),
       })
     );
+    // Caller callback is wrapped, not passed by identity — invoke to confirm chaining.
+    const wrapped = vi.mocked(posthog.init).mock.calls[0]?.[1]?.loaded;
+    wrapped?.(posthog);
+    expect(loaded).toHaveBeenCalledWith(posthog);
+    expect(posthog.register).toHaveBeenCalledWith({ app: "inkbook" });
   });
 });
 
