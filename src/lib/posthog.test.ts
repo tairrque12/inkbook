@@ -16,8 +16,12 @@ import {
   captureArtistSignupSubmitted,
   captureBookingRequestStarted,
   captureBookingRequestSubmitted,
+  POSTHOG_EVENT_QUEUE_MAX,
+  __clearPostHogEventQueueForTests,
+  __getPostHogEventQueueLengthForTests,
   capturePostHogEvent,
   ensurePostHogStub,
+  flushPostHogEventQueue,
   getPostHogInitConfig,
   identifyPostHogUser,
   initializePostHogClient,
@@ -36,6 +40,7 @@ import {
   scrubExceptionList,
   scrubExceptionMessageText,
   shouldLoadPostHog,
+  shouldQueuePreInitPostHogEvent,
   stampPostHogAppProperty,
   stripUrlQueryAndHash,
   type PostHogCaptureResult,
@@ -816,10 +821,20 @@ describe("ensurePostHogStub + bootstrapPostHog", () => {
 describe("conversion events + privacy-safe identify (zero PII)", () => {
   beforeEach(() => {
     delete (window as PostHogWindow).posthog;
+    __clearPostHogEventQueueForTests();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...window.location,
+        hostname: "www.ink-book.com",
+        pathname: "/",
+      },
+    });
   });
 
   afterEach(() => {
     delete (window as PostHogWindow).posthog;
+    __clearPostHogEventQueueForTests();
   });
 
   function mockClient(): PostHogClient {
@@ -920,24 +935,97 @@ describe("conversion events + privacy-safe identify (zero PII)", () => {
     expect(client.capture).toHaveBeenCalledOnce();
   });
 
-  it("identify uses opaque id only; reset clears on logout", () => {
+  it("identify uses opaque id only and returns true only when delivered", () => {
     const client = mockClient();
-    identifyPostHogUser("  user-uuid-abc  ");
+    expect(identifyPostHogUser("  user-uuid-abc  ")).toBe(true);
     expect(client.identify).toHaveBeenCalledWith("user-uuid-abc");
-    identifyPostHogUser("");
-    identifyPostHogUser("   ");
+    expect(identifyPostHogUser("")).toBe(false);
+    expect(identifyPostHogUser("   ")).toBe(false);
     expect(client.identify).toHaveBeenCalledTimes(1);
 
     resetPostHogUser();
     expect(client.reset).toHaveBeenCalledOnce();
   });
 
+  it("identify returns false when posthog is missing (do not cache)", () => {
+    expect(identifyPostHogUser("opaque-user-uuid")).toBe(false);
+  });
+
+  it("queues mount-time conversion events until flush after init", () => {
+    expect(shouldQueuePreInitPostHogEvent(window as PostHogWindow)).toBe(true);
+
+    expect(capturePostHogEvent("artist_signup_started")).toBe(false);
+    expect(
+      capturePostHogEvent("artist_profile_viewed", {
+        artist_slug: "miguel",
+      })
+    ).toBe(false);
+    expect(__getPostHogEventQueueLengthForTests()).toBe(2);
+
+    const client = mockClient();
+    expect(flushPostHogEventQueue()).toBe(2);
+    expect(__getPostHogEventQueueLengthForTests()).toBe(0);
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_signup_started",
+      expect.objectContaining({ app: "inkbook" })
+    );
+    expect(client.capture).toHaveBeenCalledWith(
+      "artist_profile_viewed",
+      expect.objectContaining({
+        app: "inkbook",
+        artist_slug: "miguel",
+      })
+    );
+    expect(flushPostHogEventQueue()).toBe(0);
+  });
+
+  it("does not queue on non-production hosts or fully excluded routes", () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "localhost", pathname: "/signup" },
+    });
+    expect(shouldQueuePreInitPostHogEvent(window as PostHogWindow)).toBe(false);
+    expect(capturePostHogEvent("artist_signup_started")).toBe(false);
+    expect(__getPostHogEventQueueLengthForTests()).toBe(0);
+
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...window.location,
+        hostname: "www.ink-book.com",
+        pathname: "/admin/studio",
+      },
+    });
+    expect(shouldQueuePreInitPostHogEvent(window as PostHogWindow)).toBe(false);
+    expect(capturePostHogEvent("artist_profile_viewed")).toBe(false);
+    expect(__getPostHogEventQueueLengthForTests()).toBe(0);
+  });
+
+  it("bounds the pre-init queue by dropping the oldest events", () => {
+    for (let i = 0; i < POSTHOG_EVENT_QUEUE_MAX + 3; i++) {
+      capturePostHogEvent(`queued_${i}`);
+    }
+    expect(__getPostHogEventQueueLengthForTests()).toBe(POSTHOG_EVENT_QUEUE_MAX);
+
+    const client = mockClient();
+    flushPostHogEventQueue();
+    const events = vi.mocked(client.capture!).mock.calls.map(([name]) => name);
+    expect(events[0]).toBe("queued_3");
+    expect(events).toHaveLength(POSTHOG_EVENT_QUEUE_MAX);
+    expect(events).not.toContain("queued_0");
+  });
+
   it("capture helpers fail open when posthog is missing", () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, hostname: "localhost", pathname: "/" },
+    });
     expect(() => capturePostHogEvent("noop")).not.toThrow();
     expect(() => identifyPostHogUser("x")).not.toThrow();
     expect(() => resetPostHogUser()).not.toThrow();
     expect(() => captureArtistProfileViewed({ slug: "" })).not.toThrow();
     expect(() => captureBookingRequestStarted({ slug: "  " })).not.toThrow();
     expect(() => captureBookingRequestSubmitted({ slug: "" })).not.toThrow();
+    expect(__getPostHogEventQueueLengthForTests()).toBe(0);
   });
 });

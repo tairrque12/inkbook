@@ -660,9 +660,86 @@ function getBrowserPostHog(
   return win.posthog;
 }
 
+/** Max pre-init conversion events kept until PostHogAnalytics boots the stub. */
+export const POSTHOG_EVENT_QUEUE_MAX = 20;
+
+type QueuedPostHogEvent = {
+  event: string;
+  properties: Record<string, unknown>;
+};
+
+let pendingPostHogEvents: QueuedPostHogEvent[] = [];
+
+/** Test seam — drop any buffered pre-init events. */
+export function __clearPostHogEventQueueForTests(): void {
+  pendingPostHogEvents = [];
+}
+
+/** Test seam — current buffered event count. */
+export function __getPostHogEventQueueLengthForTests(): number {
+  return pendingPostHogEvents.length;
+}
+
+function resolveWindowPathname(win: PostHogWindow | undefined): string {
+  const pathname = win?.location?.pathname;
+  return typeof pathname === "string" && pathname.trim()
+    ? pathname
+    : "/";
+}
+
 /**
- * Fail-open product event capture. Never throws; no-ops without a client.
+ * Whether a missing client should buffer the event until init.
+ * Honors production-host + fully-excluded-route guards (never queue on
+ * localhost / preview / `/admin` etc.).
+ */
+export function shouldQueuePreInitPostHogEvent(
+  win: PostHogWindow | undefined
+): boolean {
+  if (!win) return false;
+  const hostname =
+    typeof win.location?.hostname === "string"
+      ? win.location.hostname
+      : undefined;
+  if (!isPostHogCaptureHost(hostname)) return false;
+  if (isPostHogExcludedPath(resolveWindowPathname(win))) return false;
+  return true;
+}
+
+function enqueuePreInitPostHogEvent(
+  event: string,
+  properties: Record<string, unknown>
+): void {
+  if (pendingPostHogEvents.length >= POSTHOG_EVENT_QUEUE_MAX) {
+    pendingPostHogEvents.shift();
+  }
+  pendingPostHogEvents.push({ event, properties });
+}
+
+/**
+ * Flush buffered mount-time conversion events into an initialized client.
+ * Called by PostHogAnalytics right after bootstrap. Returns flushed count.
+ */
+export function flushPostHogEventQueue(
+  win: PostHogWindow = typeof window !== "undefined"
+    ? (window as PostHogWindow)
+    : (undefined as unknown as PostHogWindow)
+): number {
+  const client = getBrowserPostHog(win);
+  if (!client?.capture) return 0;
+  const queued = pendingPostHogEvents;
+  pendingPostHogEvents = [];
+  for (const item of queued) {
+    client.capture(item.event, item.properties);
+  }
+  return queued.length;
+}
+
+/**
+ * Fail-open product event capture. Never throws.
+ * If `window.posthog` is not ready yet (children mount before PostHogAnalytics),
+ * buffers the event (bounded) when host/route guards allow, for later flush.
  * Callers must pass zero-PII properties only.
+ * @returns true when delivered to a live client; false when queued or dropped.
  */
 export function capturePostHogEvent(
   event: string,
@@ -670,27 +747,40 @@ export function capturePostHogEvent(
   win: PostHogWindow = typeof window !== "undefined"
     ? (window as PostHogWindow)
     : (undefined as unknown as PostHogWindow)
-): void {
-  const client = getBrowserPostHog(win);
-  client?.capture?.(event, {
+): boolean {
+  const payload = {
     ...POSTHOG_APP_PROPERTY,
     ...(properties ?? {}),
-  });
+  };
+  const client = getBrowserPostHog(win);
+  if (client?.capture) {
+    client.capture(event, payload);
+    return true;
+  }
+  if (!shouldQueuePreInitPostHogEvent(win)) {
+    return false;
+  }
+  enqueuePreInitPostHogEvent(event, payload);
+  return false;
 }
 
 /**
  * Privacy-safe identify: opaque internal user id only — never email/name/phone
  * or other PII traits.
+ * @returns true only when delivered to an initialized client with `identify`.
  */
 export function identifyPostHogUser(
   internalUserId: string,
   win: PostHogWindow = typeof window !== "undefined"
     ? (window as PostHogWindow)
     : (undefined as unknown as PostHogWindow)
-): void {
+): boolean {
   const id = internalUserId?.trim();
-  if (!id) return;
-  getBrowserPostHog(win)?.identify?.(id);
+  if (!id) return false;
+  const client = getBrowserPostHog(win);
+  if (!client?.identify) return false;
+  client.identify(id);
+  return true;
 }
 
 /** Clear identified person on logout. */

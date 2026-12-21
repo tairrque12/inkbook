@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   applyPostHogRoutePolicy,
   bootstrapPostHog,
+  flushPostHogEventQueue,
   identifyPostHogUser,
   isPostHogCaptureHost,
   isPostHogExcludedPath,
@@ -69,6 +70,8 @@ export function PostHogAnalytics() {
       }
     );
     applyPostHogRoutePolicy(client, pathname);
+    // Children may have queued conversion events before this stub existed.
+    flushPostHogEventQueue(win);
 
     // SPA navigations: capture $pageview after the initial automatic one.
     if (
@@ -96,8 +99,12 @@ export function PostHogAnalytics() {
             ? data.id.trim()
             : "";
         if (!id || identifiedUserId.current === id) return;
-        identifyPostHogUser(id);
-        identifiedUserId.current = id;
+        // Only cache when identify actually reached an initialized client —
+        // otherwise a dashboard-first load would permanently skip identify
+        // after navigating to a public route.
+        if (identifyPostHogUser(id)) {
+          identifiedUserId.current = id;
+        }
       })
       .catch(() => {
         // Fail-open: auth probe must never break the page.

@@ -321,6 +321,86 @@ describe("PostHogAnalytics", () => {
     );
   });
 
+  it("does not cache identify when client is missing on excluded routes, then identifies after public nav", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    usePathname.mockReturnValue("/dashboard/miguel");
+
+    vi.mocked(fetch).mockResolvedValue({
+      json: async () => ({
+        authenticated: true,
+        slug: "miguel",
+        id: "opaque-user-uuid",
+      }),
+    } as Response);
+
+    const { PostHogAnalytics } = await import("./PostHogAnalytics");
+    const { rerender } = render(<PostHogAnalytics />);
+
+    // Auth probe runs on dashboard but must not permanently cache without a client.
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled();
+    });
+    expect((window as PostHogWindow).posthog).toBeUndefined();
+
+    const mock: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      capture: vi.fn(),
+      identify: vi.fn(),
+      stopSessionRecording: vi.fn(),
+      startSessionRecording: vi.fn(),
+      opt_out_capturing: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      has_opted_out_capturing: vi.fn(() => false),
+    };
+    (window as PostHogWindow).posthog = mock;
+
+    usePathname.mockReturnValue("/miguel");
+    rerender(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.identify).toHaveBeenCalledWith("opaque-user-uuid");
+    });
+  });
+
+  it("flushes pre-init queued conversion events after bootstrap", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    usePathname.mockReturnValue("/signup");
+
+    // Import after resetModules so the queue is shared with PostHogAnalytics.
+    const posthogMod = await import("@/lib/posthog");
+    posthogMod.__clearPostHogEventQueueForTests();
+
+    // Simulate child mount before PostHogAnalytics (no window.posthog yet).
+    posthogMod.capturePostHogEvent("artist_signup_started");
+    expect(posthogMod.__getPostHogEventQueueLengthForTests()).toBe(1);
+
+    const mock: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      capture: vi.fn(),
+      identify: vi.fn(),
+      stopSessionRecording: vi.fn(),
+      startSessionRecording: vi.fn(),
+      opt_out_capturing: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      has_opted_out_capturing: vi.fn(() => false),
+    };
+    (window as PostHogWindow).posthog = mock;
+
+    const { PostHogAnalytics } = await import("./PostHogAnalytics");
+    render(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.init).toHaveBeenCalled();
+      expect(mock.capture).toHaveBeenCalledWith(
+        "artist_signup_started",
+        expect.objectContaining({ app: "inkbook" })
+      );
+    });
+    expect(posthogMod.__getPostHogEventQueueLengthForTests()).toBe(0);
+  });
+
   it("captures $pageview on client navigation between public routes", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     usePathname.mockReturnValue("/");
