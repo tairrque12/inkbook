@@ -344,7 +344,7 @@ describe("PostHogAnalytics", () => {
     vi.doUnmock("@/lib/posthog-metrics");
   });
 
-  it("waits for window load before emitting page_load_ms when readyState is not complete", async () => {
+  it("defers Navigation Timing read via setTimeout(0) after window load", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     usePathname.mockReturnValue("/artists");
 
@@ -390,18 +390,33 @@ describe("PostHogAnalytics", () => {
     });
     expect(emitPageLoadMetric).not.toHaveBeenCalled();
 
+    let deferred: (() => void) | undefined;
+    const setTimeoutSpy = vi
+      .spyOn(window, "setTimeout")
+      .mockImplementation(((handler: TimerHandler) => {
+        if (typeof handler === "function") {
+          deferred = handler as () => void;
+        }
+        return 42 as unknown as number;
+      }) as typeof window.setTimeout);
+
+    // Simulate loadEventEnd becoming available only after the load handler returns.
+    window.dispatchEvent(new Event("load"));
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0);
+    expect(emitPageLoadMetric).not.toHaveBeenCalled();
+    expect(readNavigationLoadMs).not.toHaveBeenCalled();
+    expect(deferred).toEqual(expect.any(Function));
+
     loadTiming.durationMs = 412;
     readyState = "complete";
-    window.dispatchEvent(new Event("load"));
+    deferred?.();
 
-    await waitFor(() => {
-      expect(emitPageLoadMetric).toHaveBeenCalledWith("/artists", 412);
-    });
+    expect(emitPageLoadMetric).toHaveBeenCalledWith("/artists", 412);
     expect(emitPageLoadMetric).toHaveBeenCalledTimes(1);
     vi.doUnmock("@/lib/posthog-metrics");
   });
 
-  it("attributes delayed navigation timing to the initial public pathname after SPA navigation", async () => {
+  it("attributes deferred navigation timing to the initial public pathname after SPA navigation", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     usePathname.mockReturnValue("/artists");
 
@@ -449,19 +464,29 @@ describe("PostHogAnalytics", () => {
     rerender(<PostHogAnalytics />);
     expect(emitPageLoadMetric).not.toHaveBeenCalled();
 
+    let deferred: (() => void) | undefined;
+    vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler) => {
+      if (typeof handler === "function") {
+        deferred = handler as () => void;
+      }
+      return 77 as unknown as number;
+    }) as typeof window.setTimeout);
+
+    window.dispatchEvent(new Event("load"));
+    expect(emitPageLoadMetric).not.toHaveBeenCalled();
+    expect(deferred).toEqual(expect.any(Function));
+
     loadTiming.durationMs = 255;
     readyState = "complete";
-    window.dispatchEvent(new Event("load"));
+    deferred?.();
 
-    await waitFor(() => {
-      expect(emitPageLoadMetric).toHaveBeenCalledWith("/artists", 255);
-    });
+    expect(emitPageLoadMetric).toHaveBeenCalledWith("/artists", 255);
     expect(emitPageLoadMetric).not.toHaveBeenCalledWith("/", 255);
     expect(emitPageLoadMetric).toHaveBeenCalledTimes(1);
     vi.doUnmock("@/lib/posthog-metrics");
   });
 
-  it("cleans up the load listener on unmount so page_load_ms is not emitted", async () => {
+  it("cancels the deferred load timer on unmount so page_load_ms is not emitted", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
     usePathname.mockReturnValue("/artists");
 
@@ -501,8 +526,22 @@ describe("PostHogAnalytics", () => {
       expect(mock.init).toHaveBeenCalled();
     });
 
-    unmount();
+    let deferred: (() => void) | undefined;
+    vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler) => {
+      if (typeof handler === "function") {
+        deferred = handler as () => void;
+      }
+      return 99 as unknown as number;
+    }) as typeof window.setTimeout);
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
+
     window.dispatchEvent(new Event("load"));
+    expect(emitPageLoadMetric).not.toHaveBeenCalled();
+    expect(deferred).toEqual(expect.any(Function));
+
+    unmount();
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(99);
+    // clearTimeout cancels the macrotask; do not invoke the captured callback.
     expect(emitPageLoadMetric).not.toHaveBeenCalled();
     vi.doUnmock("@/lib/posthog-metrics");
   });

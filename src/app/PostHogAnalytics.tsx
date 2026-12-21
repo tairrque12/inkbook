@@ -106,12 +106,22 @@ export function PostHogAnalytics() {
       return;
     }
 
+    // loadEventEnd is populated only after the `load` event finishes firing.
+    // Defer the Navigation Timing read to the next macrotask so duration is
+    // non-zero in real browsers (verified in headless Chrome).
+    let timerId: number | undefined;
     const onLoad = () => {
-      emitIfReady();
+      timerId = window.setTimeout(() => {
+        timerId = undefined;
+        emitIfReady();
+      }, 0);
     };
     window.addEventListener("load", onLoad, { once: true });
     return () => {
       window.removeEventListener("load", onLoad);
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
     };
   }, [pathname, key]);
 
