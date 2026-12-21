@@ -110,8 +110,8 @@ export type PostHogWindow = Window & {
  * Query/hash are ignored. Trailing slashes (except `/`) are normalized away.
  */
 export function normalizePostHogPath(pathname: string): string {
-  const withoutQuery = pathname.split("?")[0] ?? "";
-  const withoutHash = withoutQuery.split("#")[0] ?? "";
+  const withoutQuery = pathname.split("?")[0];
+  const withoutHash = withoutQuery.split("#")[0];
   const path =
     withoutHash.length > 1 && withoutHash.endsWith("/")
       ? withoutHash.slice(0, -1)
@@ -153,8 +153,8 @@ export function isPostHogExceptionExcludedPath(pathname: string): boolean {
 
 /** Strip query string and hash from a URL or path-like string. */
 export function stripUrlQueryAndHash(url: string): string {
-  const withoutQuery = url.split("?")[0] ?? "";
-  return withoutQuery.split("#")[0] ?? "";
+  const withoutQuery = url.split("?")[0];
+  return withoutQuery.split("#")[0];
 }
 
 function pathnameFromUrl(url: string): string | undefined {
@@ -305,8 +305,7 @@ export function scrubExceptionCapture(
   event: PostHogCaptureResult
 ): PostHogCaptureResult {
   const properties = {
-    ...((scrubPiiKeys(event.properties ?? {}) as Record<string, unknown>) ||
-      {}),
+    ...(scrubPiiKeys(event.properties ?? {}) as Record<string, unknown>),
   };
 
   for (const key of POSTHOG_EXCEPTION_URL_KEYS) {

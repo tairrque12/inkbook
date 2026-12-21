@@ -16,6 +16,8 @@ import {
   posthogBeforeSend,
   resolvePostHogHost,
   resolvePostHogKey,
+  normalizePostHogPath,
+  resolveExceptionPathname,
   scrubExceptionCapture,
   scrubExceptionList,
   scrubExceptionMessageText,
@@ -262,6 +264,8 @@ describe("$exception before_send scrubbing", () => {
     ).toBe(
       "Failed for [REDACTED_EMAIL] at https://cdn.example/app.js dial [REDACTED_PHONE]"
     );
+    // Short digit runs matched by the phone regex must stay unredacted.
+    expect(scrubExceptionMessageText("code 12-34 ok")).toContain("12-34");
 
     const list = scrubExceptionList([
       {
@@ -282,8 +286,22 @@ describe("$exception before_send scrubbing", () => {
               abs_path: "/clean/path.js",
               function: "main",
             },
+            null,
+            "skip-me",
+            { filename: 123, abs_path: null },
           ],
         },
+      },
+      null,
+      "not-an-object",
+      {
+        type: "Error",
+        value: 42,
+        stacktrace: { frames: "not-an-array" },
+      },
+      {
+        type: "Error",
+        stacktrace: { no_frames: true },
       },
     ]);
 
@@ -306,10 +324,26 @@ describe("$exception before_send scrubbing", () => {
               abs_path: "/clean/path.js",
               function: "main",
             },
+            null,
+            "skip-me",
+            { filename: 123, abs_path: null },
           ],
         },
       },
+      null,
+      "not-an-object",
+      {
+        type: "Error",
+        value: 42,
+        stacktrace: { frames: "not-an-array" },
+      },
+      {
+        type: "Error",
+        stacktrace: { no_frames: true },
+      },
     ]);
+    expect(scrubExceptionList("not-a-list")).toBe("not-a-list");
+    expect(scrubExceptionList(null)).toBeNull();
 
     const scrubbed = posthogBeforeSend({
       event: "$exception",
@@ -353,6 +387,70 @@ describe("$exception before_send scrubbing", () => {
         },
       },
     ]);
+  });
+
+  it("resolves exception pathnames from url, location fallbacks, and edge URLs", () => {
+    expect(normalizePostHogPath("")).toBe("/");
+    expect(resolveExceptionPathname({}, "/artists")).toBe("/artists");
+    expect(
+      resolveExceptionPathname({
+        $current_url: "https://www.ink-book.com/studio-slug?x=1#y",
+      })
+    ).toBe("/studio-slug");
+    expect(
+      resolveExceptionPathname({
+        $current_url: "   ",
+      })
+    ).toBe(normalizePostHogPath(window.location.pathname));
+    expect(
+      resolveExceptionPathname({
+        $current_url: "not-a-url",
+      })
+    ).toBe(normalizePostHogPath(window.location.pathname));
+    expect(
+      resolveExceptionPathname({
+        $current_url: "/relative/path?x=1",
+      })
+    ).toBe("/relative/path");
+    // Scheme-like but invalid absolute URL → catch + non-path → undefined → fallback.
+    expect(
+      resolveExceptionPathname(
+        { $current_url: "http://[" },
+        "/fallback-from-arg"
+      )
+    ).toBe("/fallback-from-arg");
+
+    const originalPath = window.location.pathname;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "/from-window" },
+    });
+    expect(resolveExceptionPathname(undefined)).toBe("/from-window");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "" },
+    });
+    expect(resolveExceptionPathname({})).toBe("/");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: originalPath },
+    });
+
+    expect(
+      posthogBeforeSend({
+        event: "$exception",
+        properties: {
+          $current_url: "https://www.ink-book.com/api/auth/signup?x=1",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      scrubExceptionCapture({
+        event: "$exception",
+        properties: undefined,
+      }).properties
+    ).toEqual({});
   });
 
   it("resolves excluded path from $current_url when $pathname is absent", () => {
@@ -501,5 +599,24 @@ describe("ensurePostHogStub + bootstrapPostHog", () => {
     expect(document.querySelectorAll('script[data-posthog="array"]')).toHaveLength(
       1
     );
+  });
+
+  it("appends array.js to document.head when no existing script tags are present", () => {
+    document
+      .querySelectorAll("script")
+      .forEach((node) => node.remove());
+    delete (window as PostHogWindow).posthog;
+
+    const appendSpy = vi.spyOn(document.head, "appendChild");
+    const client = ensurePostHogStub(window as PostHogWindow, document);
+    client.init("phc_test_unit_key", getPostHogInitConfig(DEFAULT_POSTHOG_HOST));
+
+    expect(appendSpy).toHaveBeenCalled();
+    const script = document.querySelector(
+      'script[data-posthog="array"]'
+    ) as HTMLScriptElement | null;
+    expect(script).not.toBeNull();
+    expect(script?.parentNode).toBe(document.head);
+    appendSpy.mockRestore();
   });
 });
