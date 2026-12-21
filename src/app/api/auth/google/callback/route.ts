@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { exchangeCodeForTokens, getOAuthConfig } from '@/lib/google-oauth'
 import { SupabaseVaultTokenStore } from '@/services/artist-token-store'
+import { withApiMetrics } from '@/lib/posthog-metrics'
 
 /** Allowlisted, static error copy — never interpolate user-controlled values. */
 const ERROR_COPY = {
@@ -20,7 +21,7 @@ function getSupabaseAdmin() {
   return createClient(url, key)
 }
 
-export async function GET(req: Request) {
+export const GET = withApiMetrics('/api/auth/google/callback', async (req: Request) => {
   const { searchParams } = new URL(req.url)
   const code = searchParams.get('code')
   const slug = searchParams.get('state')
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
   }
 
   return html(successPage(), 200)
-}
+})
 
 function html(body: string, status: number) {
   return new Response(body, { status, headers: { 'Content-Type': 'text/html' } })

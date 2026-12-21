@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { ARTISTS } from "@/lib/mock-artists";
 import { getPortfolioThumbnailMeta } from "@/lib/portfolio-thumbnail";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 type ArtistListItem = {
   slug: string;
@@ -44,7 +45,7 @@ function toListItem(artist: {
   };
 }
 
-export async function GET() {
+export const GET = withApiMetrics("/api/artists", async () => {
   const db = getAdminClient();
 
   let dbArtists: ArtistListItem[] = [];
@@ -71,4 +72,4 @@ export async function GET() {
   );
 
   return NextResponse.json([...dbArtists, ...mockArtists]);
-}
+});
