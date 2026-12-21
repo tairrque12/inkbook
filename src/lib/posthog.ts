@@ -432,6 +432,16 @@ export function applyPostHogRoutePolicy(
   posthog.startSessionRecording?.();
 }
 
+/**
+ * Register the InkBook app super property on the client.
+ * Called both immediately after `init` (covers stub-queued events) and again
+ * inside `loaded` once array.js replaces the stub with the real SDK — otherwise
+ * early `$pageview` / autocapture can ship without `app: "inkbook"`.
+ */
+export function registerPostHogAppProperty(posthog: PostHogClient): void {
+  posthog.register({ ...POSTHOG_APP_PROPERTY });
+}
+
 export function initializePostHogClient(
   posthog: PostHogClient,
   key: string,
@@ -439,11 +449,14 @@ export function initializePostHogClient(
   loaded?: (client: PostHogClient) => void
 ): void {
   const config = getPostHogInitConfig(apiHost);
-  if (loaded) {
-    config.loaded = loaded;
-  }
+  // Always wrap `loaded` so `app` is re-registered after the real SDK boots,
+  // even when the caller does not supply its own loaded callback.
+  config.loaded = (client) => {
+    registerPostHogAppProperty(client);
+    loaded?.(client);
+  };
   posthog.init(key, config);
-  posthog.register({ ...POSTHOG_APP_PROPERTY });
+  registerPostHogAppProperty(posthog);
   posthog.__loaded = true;
 }
 
