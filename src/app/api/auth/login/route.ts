@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSessionToken } from "@/lib/admin-auth";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const SESSION_COOKIE = "inkbook-session";
 const TTL_SECONDS = 24 * 60 * 60;
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMetrics("/api/auth/login", async (req: NextRequest) => {
   let body: { email?: string; password?: string };
   try {
     body = await req.json();
@@ -68,4 +69,4 @@ export async function POST(req: NextRequest) {
   });
 
   return res;
-}
+});

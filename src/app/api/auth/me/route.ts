@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySessionToken } from "@/lib/admin-auth";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
-export async function GET(req: NextRequest) {
+export const GET = withApiMetrics("/api/auth/me", async (req: NextRequest) => {
   const cookieHeader = req.cookies.getAll();
 
   for (const cookie of cookieHeader) {
@@ -15,4 +16,4 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({ authenticated: false, slug: null });
-}
+});

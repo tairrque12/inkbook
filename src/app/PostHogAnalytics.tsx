@@ -11,18 +11,26 @@ import {
   shouldLoadPostHog,
   type PostHogWindow,
 } from "@/lib/posthog";
+import {
+  emitPageLoadMetric,
+  readNavigationLoadMs,
+} from "@/lib/posthog-metrics";
 
 /**
  * Client-only PostHog loader (browser snippet, no npm package).
  * - No-op when NEXT_PUBLIC_POSTHOG_KEY is unset (local/CI/preview).
  * - Never loads or captures on excluded private/auth routes.
  * - On client navigation into an excluded route: stops recording + opts out.
+ * - Emits app.web.page_load_ms (OTLP) on public document loads.
  */
 export function PostHogAnalytics() {
   const pathname = usePathname() ?? "/";
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
   const lastPublicPath = useRef<string | null>(null);
+  const pageLoadEmitted = useRef(false);
+  const initialLoadPathname = useRef<string | null>(null);
+  const pageLoadPathCaptured = useRef(false);
   // Static process.env.NEXT_PUBLIC_* access so Next.js inlines at build time.
   const key = resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY);
   const host = resolvePostHogHost(process.env.NEXT_PUBLIC_POSTHOG_HOST);
@@ -59,6 +67,53 @@ export function PostHogAnalytics() {
     }
     lastPublicPath.current = pathname;
   }, [pathname, key, host]);
+
+  // Document load histogram once per full page load (Navigation Timing).
+  // Hydration often runs before `load`, when PerformanceNavigationTiming.duration
+  // is still 0. Wait for loadEventEnd, keep the initial public pathname, and
+  // never attribute that timing to a later SPA route change.
+  useEffect(() => {
+    if (!key || pageLoadEmitted.current) {
+      return;
+    }
+
+    if (!pageLoadPathCaptured.current) {
+      pageLoadPathCaptured.current = true;
+      if (shouldLoadPostHog(pathname, key)) {
+        initialLoadPathname.current = pathname;
+      }
+    }
+
+    const initialPath = initialLoadPathname.current;
+    if (!initialPath) {
+      return;
+    }
+
+    const emitIfReady = () => {
+      if (pageLoadEmitted.current) {
+        return;
+      }
+      const durationMs = readNavigationLoadMs();
+      if (durationMs === undefined) {
+        return;
+      }
+      pageLoadEmitted.current = true;
+      emitPageLoadMetric(initialPath, durationMs);
+    };
+
+    if (document.readyState === "complete") {
+      emitIfReady();
+      return;
+    }
+
+    const onLoad = () => {
+      emitIfReady();
+    };
+    window.addEventListener("load", onLoad, { once: true });
+    return () => {
+      window.removeEventListener("load", onLoad);
+    };
+  }, [pathname, key]);
 
   return null;
 }

@@ -16,6 +16,7 @@ import {
   safePinnedImageHref,
   validateReferenceUrls,
 } from "@/lib/reference-urls";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 export const config = {
   api: { bodyParser: { sizeLimit: "35mb" } },
@@ -100,7 +101,7 @@ function buildReferenceLinksHtml(urls: string[]): string {
   return `<p><strong>Reference Images:</strong></p><ul>${items}</ul>`;
 }
 
-export async function POST(req: Request) {
+export const POST = withApiMetrics("/api/contact", async (req: Request) => {
   const body = await req.json();
   const {
     name,
@@ -285,4 +286,4 @@ export async function POST(req: Request) {
   }
 
   return Response.json({ success: true });
-}
+});

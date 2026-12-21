@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSessionToken } from "@/lib/admin-auth";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 const SESSION_COOKIE = "inkbook-session";
 const TTL_SECONDS = 24 * 60 * 60;
@@ -22,7 +23,7 @@ const RESERVED_SLUGS = new Set([
   "privacy",
 ]);
 
-export async function GET(req: NextRequest) {
+export const GET = withApiMetrics("/api/auth/signup", async (req: NextRequest) => {
   const slug = req.nextUrl.searchParams.get("slug")?.trim().toLowerCase() ?? "";
   if (!slug || !/^[a-z0-9-]+$/.test(slug) || RESERVED_SLUGS.has(slug)) {
     return NextResponse.json({ available: false });
@@ -30,9 +31,9 @@ export async function GET(req: NextRequest) {
   const db = getAdminClient();
   const { data } = await db.from("artists").select("slug").eq("slug", slug).single();
   return NextResponse.json({ available: !data });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withApiMetrics("/api/auth/signup", async (req: NextRequest) => {
   let body: { name?: string; slug?: string; email?: string; password?: string };
   try {
     body = await req.json();
@@ -102,4 +103,4 @@ export async function POST(req: NextRequest) {
     secure: process.env.NODE_ENV === "production",
   });
   return res;
-}
+});

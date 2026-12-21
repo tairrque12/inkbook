@@ -14,6 +14,7 @@ import {
   clientIpFromHeaders,
   MAX_CONSULTATION_REFS_PER_ARTIST,
 } from "@/lib/upload-rate-limit";
+import { withApiMetrics } from "@/lib/posthog-metrics";
 
 function getAdminClient() {
   const url = process.env.SUPABASE_URL;
@@ -38,7 +39,7 @@ async function artistIsKnown(db: SupabaseClient, slug: string): Promise<boolean>
  * Public multipart upload for consultation reference photos.
  * Stores under portfolio/consultation-refs/<slug>/<uuid>.<ext> after MIME + magic-byte checks.
  */
-export async function POST(req: NextRequest) {
+export const POST = withApiMetrics("/api/contact/upload", async (req: NextRequest) => {
   if (!allowUpload(`upload:${clientIpFromHeaders(req.headers)}`)) {
     return NextResponse.json(
       { error: "Too many uploads. Please wait a few minutes and try again." },
@@ -156,4 +157,4 @@ export async function POST(req: NextRequest) {
   } = db.storage.from("portfolio").getPublicUrl(filename);
 
   return NextResponse.json({ url: publicUrl }, { status: 201 });
-}
+});
