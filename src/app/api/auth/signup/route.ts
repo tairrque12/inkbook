@@ -12,7 +12,15 @@ function getAdminClient() {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
-const RESERVED_SLUGS = new Set(["admin", "api", "signup", "login", "welcome", "miguel"]);
+const RESERVED_SLUGS = new Set([
+  "admin",
+  "api",
+  "signup",
+  "login",
+  "welcome",
+  "miguel",
+  "privacy",
+]);
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug")?.trim().toLowerCase() ?? "";

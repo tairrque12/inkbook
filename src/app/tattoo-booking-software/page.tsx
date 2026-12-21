@@ -275,6 +275,12 @@ export default function TattooBookingSoftwarePage() {
             >
               Sign up
             </Link>
+            <Link
+              href="/privacy"
+              className="text-bone hover:text-champagne transition-colors inline-flex items-center min-h-11"
+            >
+              Privacy
+            </Link>
           </div>
         </div>
         <div className="max-w-5xl mx-auto mt-6 text-xs text-stone">

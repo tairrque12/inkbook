@@ -468,6 +468,12 @@ export default function LandingPage() {
             >
               Sign in
             </Link>
+            <Link
+              href="/privacy"
+              className="inline-flex items-center min-h-11 min-w-11 text-bone text-sm hover:text-champagne transition-colors"
+            >
+              Privacy
+            </Link>
           </div>
         </div>
       </footer>
