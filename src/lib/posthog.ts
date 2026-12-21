@@ -24,6 +24,8 @@ export type PostHogInitConfig = {
   capture_pageleave: true;
   enable_heatmaps: true;
   session_recording: { maskAllInputs: true };
+  /** Invoked once array.js has replaced the stub with the real SDK. */
+  loaded?: (client: PostHogClient) => void;
 };
 
 /** Minimal surface we use from the PostHog browser SDK / stub. */
@@ -106,7 +108,11 @@ export function shouldLoadPostHog(
 /**
  * Apply capture policy for the current route after PostHog is available.
  * On excluded routes: stop session recording and opt out of capturing.
- * On public routes after an opt-out: opt back in and resume recording.
+ * On public routes: always opt back in and resume recording.
+ *
+ * Do not gate the public branch on `has_opted_out_capturing()` — the loading
+ * stub only enqueues that call and returns `undefined`, and PostHog persists
+ * opt-out across visits. Unconditional opt-in is a no-op when already in.
  */
 export function applyPostHogRoutePolicy(
   posthog: PostHogClient,
@@ -118,18 +124,21 @@ export function applyPostHogRoutePolicy(
     return;
   }
 
-  if (posthog.has_opted_out_capturing?.()) {
-    posthog.opt_in_capturing?.();
-    posthog.startSessionRecording?.();
-  }
+  posthog.opt_in_capturing?.();
+  posthog.startSessionRecording?.();
 }
 
 export function initializePostHogClient(
   posthog: PostHogClient,
   key: string,
-  apiHost: string
+  apiHost: string,
+  loaded?: (client: PostHogClient) => void
 ): void {
-  posthog.init(key, getPostHogInitConfig(apiHost));
+  const config = getPostHogInitConfig(apiHost);
+  if (loaded) {
+    config.loaded = loaded;
+  }
+  posthog.init(key, config);
   posthog.register({ ...POSTHOG_APP_PROPERTY });
   posthog.__loaded = true;
 }
@@ -223,11 +232,12 @@ export function bootstrapPostHog(
   key: string,
   apiHost: string,
   win: PostHogWindow = window as PostHogWindow,
-  doc: Document = document
+  doc: Document = document,
+  loaded?: (client: PostHogClient) => void
 ): PostHogClient {
   const client = ensurePostHogStub(win, doc);
   if (!client.__loaded) {
-    initializePostHogClient(client, key, apiHost);
+    initializePostHogClient(client, key, apiHost, loaded);
   }
   return client;
 }

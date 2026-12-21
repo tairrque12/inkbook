@@ -20,6 +20,8 @@ import {
  */
 export function PostHogAnalytics() {
   const pathname = usePathname() ?? "/";
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const lastPublicPath = useRef<string | null>(null);
   // Static process.env.NEXT_PUBLIC_* access so Next.js inlines at build time.
   const key = resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY);
@@ -43,7 +45,9 @@ export function PostHogAnalytics() {
       return;
     }
 
-    const client = bootstrapPostHog(key, host);
+    const client = bootstrapPostHog(key, host, window as PostHogWindow, document, (loadedClient) => {
+      applyPostHogRoutePolicy(loadedClient, pathnameRef.current);
+    });
     applyPostHogRoutePolicy(client, pathname);
 
     // SPA navigations: capture $pageview after the initial automatic one.

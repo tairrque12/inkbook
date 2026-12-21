@@ -88,7 +88,7 @@ describe("PostHogAnalytics", () => {
     await waitFor(() => {
       expect(mock.init).toHaveBeenCalledWith(
         "phc_test_unit_key",
-        getPostHogInitConfig(DEFAULT_POSTHOG_HOST)
+        expect.objectContaining(getPostHogInitConfig(DEFAULT_POSTHOG_HOST))
       );
     });
     expect(mock.register).toHaveBeenCalledWith({ app: "inkbook" });
@@ -100,6 +100,9 @@ describe("PostHogAnalytics", () => {
       session_recording: { maskAllInputs: true },
       api_host: "https://us.i.posthog.com",
     });
+    expect(typeof vi.mocked(mock.init).mock.calls[0]?.[1]?.loaded).toBe(
+      "function"
+    );
   });
 
   it("does not init on excluded routes even when a key is set", async () => {
@@ -145,6 +148,50 @@ describe("PostHogAnalytics", () => {
       expect(mock.stopSessionRecording).toHaveBeenCalled();
       expect(mock.opt_out_capturing).toHaveBeenCalled();
     });
+
+    usePathname.mockReturnValue("/artists");
+    rerender(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.opt_in_capturing).toHaveBeenCalled();
+      expect(mock.startSessionRecording).toHaveBeenCalled();
+    });
+  });
+
+  it("reapplies the current route policy when the SDK loaded callback runs", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    usePathname.mockReturnValue("/");
+
+    const mock: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+      capture: vi.fn(),
+      stopSessionRecording: vi.fn(),
+      startSessionRecording: vi.fn(),
+      opt_out_capturing: vi.fn(),
+      opt_in_capturing: vi.fn(),
+      has_opted_out_capturing: vi.fn(() => false),
+    };
+    (window as PostHogWindow).posthog = mock;
+
+    const { PostHogAnalytics } = await import("./PostHogAnalytics");
+    const { rerender } = render(<PostHogAnalytics />);
+
+    await waitFor(() => {
+      expect(mock.init).toHaveBeenCalled();
+    });
+
+    usePathname.mockReturnValue("/login");
+    rerender(<PostHogAnalytics />);
+
+    const loaded = vi.mocked(mock.init).mock.calls[0]?.[1]?.loaded;
+    expect(loaded).toEqual(expect.any(Function));
+    vi.mocked(mock.stopSessionRecording!).mockClear();
+    vi.mocked(mock.opt_out_capturing!).mockClear();
+    loaded?.(mock);
+
+    expect(mock.stopSessionRecording).toHaveBeenCalled();
+    expect(mock.opt_out_capturing).toHaveBeenCalled();
   });
 
   it("captures $pageview on client navigation between public routes", async () => {

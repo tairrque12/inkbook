@@ -141,7 +141,7 @@ describe("initializePostHogClient + route policy", () => {
     expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
   });
 
-  it("opts back in and resumes recording when returning to a public route", () => {
+  it("opts back in and resumes recording on a public route even when the stub cannot report opt-out", () => {
     const posthog: PostHogClient = {
       init: vi.fn(),
       register: vi.fn(),
@@ -149,12 +149,36 @@ describe("initializePostHogClient + route policy", () => {
       opt_out_capturing: vi.fn(),
       opt_in_capturing: vi.fn(),
       startSessionRecording: vi.fn(),
-      has_opted_out_capturing: vi.fn(() => true),
+      // Loading stub: enqueue-only, synchronous return is undefined.
+      has_opted_out_capturing: vi.fn(() => undefined as unknown as boolean),
     };
 
     applyPostHogRoutePolicy(posthog, "/artists");
     expect(posthog.opt_in_capturing).toHaveBeenCalledOnce();
     expect(posthog.startSessionRecording).toHaveBeenCalledOnce();
+  });
+
+  it("passes a loaded callback so policy can be reapplied after array.js loads", () => {
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    const loaded = vi.fn();
+
+    initializePostHogClient(
+      posthog,
+      "phc_test_unit_key",
+      DEFAULT_POSTHOG_HOST,
+      loaded
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test_unit_key",
+      expect.objectContaining({
+        ...getPostHogInitConfig(DEFAULT_POSTHOG_HOST),
+        loaded,
+      })
+    );
   });
 });
 
