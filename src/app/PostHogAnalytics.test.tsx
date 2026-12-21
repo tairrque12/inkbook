@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import type { PostHogClient, PostHogWindow } from "@/lib/posthog";
-import { DEFAULT_POSTHOG_HOST, getPostHogInitConfig } from "@/lib/posthog";
 
 const usePathname = vi.fn(() => "/");
 
@@ -86,23 +85,45 @@ describe("PostHogAnalytics", () => {
     render(<PostHogAnalytics />);
 
     await waitFor(() => {
-      expect(mock.init).toHaveBeenCalledWith(
-        "phc_test_unit_key",
-        expect.objectContaining(getPostHogInitConfig(DEFAULT_POSTHOG_HOST))
-      );
+      expect(mock.init).toHaveBeenCalled();
     });
+    const initConfig = vi.mocked(mock.init).mock.calls[0]?.[1];
+    expect(vi.mocked(mock.init).mock.calls[0]?.[0]).toBe("phc_test_unit_key");
     expect(mock.register).toHaveBeenCalledWith({ app: "inkbook" });
-    expect(vi.mocked(mock.init).mock.calls[0]?.[1]).toMatchObject({
+    expect(initConfig).toMatchObject({
       autocapture: true,
       capture_pageview: true,
       capture_pageleave: true,
       enable_heatmaps: true,
+      capture_exceptions: true,
       session_recording: { maskAllInputs: true },
       api_host: "https://us.i.posthog.com",
     });
-    expect(typeof vi.mocked(mock.init).mock.calls[0]?.[1]?.loaded).toBe(
-      "function"
-    );
+    expect(typeof initConfig?.before_send).toBe("function");
+    expect(typeof initConfig?.loaded).toBe("function");
+    // before_send drops excluded-route exceptions (fresh module after resetModules).
+    expect(
+      initConfig?.before_send({
+        event: "$exception",
+        properties: { $pathname: "/admin/studio" },
+      })
+    ).toBeNull();
+    expect(
+      initConfig?.before_send({
+        event: "$exception",
+        properties: {
+          $pathname: "/artists",
+          $current_url: "https://www.ink-book.com/artists?q=1",
+          email: "x@y.z",
+        },
+      })
+    ).toMatchObject({
+      event: "$exception",
+      properties: {
+        $pathname: "/artists",
+        $current_url: "https://www.ink-book.com/artists",
+      },
+    });
   });
 
   it("does not init on excluded routes even when a key is set", async () => {

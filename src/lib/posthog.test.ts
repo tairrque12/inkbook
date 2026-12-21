@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   POSTHOG_APP_PROPERTY,
   POSTHOG_EXCLUDED_ROOTS,
+  POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS,
+  POSTHOG_EXCEPTION_PII_KEYS,
   DEFAULT_POSTHOG_HOST,
   applyPostHogRoutePolicy,
   bootstrapPostHog,
@@ -10,9 +12,18 @@ import {
   getPostHogInitConfig,
   initializePostHogClient,
   isPostHogExcludedPath,
+  isPostHogExceptionExcludedPath,
+  posthogBeforeSend,
   resolvePostHogHost,
   resolvePostHogKey,
+  normalizePostHogPath,
+  resolveExceptionPathname,
+  scrubExceptionCapture,
+  scrubExceptionList,
+  scrubExceptionMessageText,
   shouldLoadPostHog,
+  stripUrlQueryAndHash,
+  type PostHogCaptureResult,
   type PostHogClient,
   type PostHogWindow,
 } from "./posthog";
@@ -87,16 +98,18 @@ describe("env + init config", () => {
     );
   });
 
-  it("builds init config with required product flags + masked inputs", () => {
+  it("builds init config with required product flags + masked inputs + exception capture", () => {
     const config = getPostHogInitConfig("https://us.i.posthog.com");
-    expect(config).toEqual({
+    expect(config).toMatchObject({
       api_host: "https://us.i.posthog.com",
       autocapture: true,
       capture_pageview: true,
       capture_pageleave: true,
       enable_heatmaps: true,
+      capture_exceptions: true,
       session_recording: { maskAllInputs: true },
     });
+    expect(config.before_send).toBe(posthogBeforeSend);
     expect(POSTHOG_APP_PROPERTY).toEqual({ app: "inkbook" });
   });
 
@@ -104,6 +117,358 @@ describe("env + init config", () => {
     expect(shouldLoadPostHog("/", undefined)).toBe(false);
     expect(shouldLoadPostHog("/admin/studio", "phc_test_unit_key")).toBe(false);
     expect(shouldLoadPostHog("/", "phc_test_unit_key")).toBe(true);
+  });
+
+  it("passes capture_exceptions: true when NEXT_PUBLIC_POSTHOG_KEY is configured", () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
+    expect(resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBe(
+      "phc_test_unit_key"
+    );
+
+    const posthog: PostHogClient = {
+      init: vi.fn(),
+      register: vi.fn(),
+    };
+    initializePostHogClient(
+      posthog,
+      resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY)!,
+      DEFAULT_POSTHOG_HOST
+    );
+
+    expect(posthog.init).toHaveBeenCalledWith(
+      "phc_test_unit_key",
+      expect.objectContaining({
+        capture_exceptions: true,
+        before_send: posthogBeforeSend,
+        session_recording: { maskAllInputs: true },
+      })
+    );
+    expect(posthog.register).toHaveBeenCalledWith({ app: "inkbook" });
+  });
+
+  it("clean no-op when NEXT_PUBLIC_POSTHOG_KEY is unset (direct process.env read)", () => {
+    delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
+    expect(resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBeUndefined();
+    expect(shouldLoadPostHog("/", process.env.NEXT_PUBLIC_POSTHOG_KEY)).toBe(
+      false
+    );
+  });
+});
+
+describe("$exception before_send scrubbing", () => {
+  it("excludes /admin, /api, and existing private roots for exceptions", () => {
+    expect([...POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS]).toEqual(["/api"]);
+    expect(isPostHogExceptionExcludedPath("/admin")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/admin/studio")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/api")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/api/contact")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/dashboard")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/login")).toBe(true);
+    expect(isPostHogExceptionExcludedPath("/artists")).toBe(false);
+    // Loading exclusion still omits /api (page analytics can run on public pages).
+    expect(isPostHogExcludedPath("/api/contact")).toBe(false);
+  });
+
+  it("drops $exception events on excluded routes via before_send (return null)", () => {
+    const dropped = [
+      "/admin",
+      "/admin/studio",
+      "/api/contact",
+      "/dashboard/studio",
+      "/login",
+      "/signup",
+      "/onboarding/step-1",
+      "/welcome",
+    ];
+
+    for (const path of dropped) {
+      const event: PostHogCaptureResult = {
+        event: "$exception",
+        properties: {
+          $pathname: path,
+          $current_url: `https://www.ink-book.com${path}?token=secret#frag`,
+        },
+      };
+      expect(posthogBeforeSend(event)).toBeNull();
+    }
+  });
+
+  it("passes non-exception events through unchanged", () => {
+    const pageview: PostHogCaptureResult = {
+      event: "$pageview",
+      properties: {
+        $current_url: "https://www.ink-book.com/artists?q=neo#top",
+        email: "keep@example.com",
+      },
+    };
+    expect(posthogBeforeSend(pageview)).toBe(pageview);
+    expect(posthogBeforeSend(null)).toBeNull();
+  });
+
+  it("strips URL query/hash and PII keys from $exception payloads", () => {
+    const event: PostHogCaptureResult = {
+      event: "$exception",
+      properties: {
+        $pathname: "/artists",
+        $current_url: "https://www.ink-book.com/artists?email=a@b.com#section",
+        $referrer: "https://google.com/search?q=inkbook#results",
+        $initial_referrer: "https://ref.example/path?utm=1",
+        $session_entry_url: "https://www.ink-book.com/?ref=abc",
+        $session_entry_referrer: "https://example.com/?secret=private#x",
+        email: "artist@example.com",
+        password: "hunter2",
+        phone: "+15551212",
+        // SDK-owned project token must survive top-level scrubbing.
+        token: "phc_test_unit_key",
+        safe_flag: "ok",
+        $set: {
+          email: "nested@example.com",
+          token: "user-secret-token",
+          plan: "pro",
+        },
+      },
+    };
+
+    const scrubbed = posthogBeforeSend(event);
+    expect(scrubbed).not.toBeNull();
+    expect(scrubbed?.properties).toMatchObject({
+      $pathname: "/artists",
+      $current_url: "https://www.ink-book.com/artists",
+      $referrer: "https://google.com/search",
+      $initial_referrer: "https://ref.example/path",
+      $session_entry_url: "https://www.ink-book.com/",
+      $session_entry_referrer: "https://example.com/",
+      token: "phc_test_unit_key",
+      safe_flag: "ok",
+      $set: { plan: "pro" },
+    });
+    expect(scrubbed?.properties).not.toHaveProperty("email");
+    expect(scrubbed?.properties).not.toHaveProperty("password");
+    expect(scrubbed?.properties).not.toHaveProperty("phone");
+    expect(
+      (scrubbed?.properties?.["$set"] as Record<string, unknown>)?.email
+    ).toBeUndefined();
+    expect(
+      (scrubbed?.properties?.["$set"] as Record<string, unknown>)?.token
+    ).toBeUndefined();
+
+    for (const key of ["email", "password", "phone", "token"] as const) {
+      expect(POSTHOG_EXCEPTION_PII_KEYS).toContain(key);
+    }
+    expect(stripUrlQueryAndHash("https://x.test/a?b=1#c")).toBe(
+      "https://x.test/a"
+    );
+    expect(scrubExceptionCapture(event).properties?.["$current_url"]).toBe(
+      "https://www.ink-book.com/artists"
+    );
+  });
+
+  it("deeply scrubs $exception_list messages and stack frame URLs", () => {
+    expect(
+      scrubExceptionMessageText(
+        "Failed for artist@example.com at https://cdn.example/app.js?v=1#L2 dial +1 (555) 123-4567"
+      )
+    ).toBe(
+      "Failed for [REDACTED_EMAIL] at https://cdn.example/app.js dial [REDACTED_PHONE]"
+    );
+    // Short digit runs matched by the phone regex must stay unredacted.
+    expect(scrubExceptionMessageText("code 12-34 ok")).toContain("12-34");
+
+    const list = scrubExceptionList([
+      {
+        type: "TypeError",
+        value:
+          "Cannot read props of undefined for user@inkbook.test calling https://api.example/v1?token=abc#frag phone 555-867-5309",
+        stacktrace: {
+          frames: [
+            {
+              filename: "https://cdn.example/chunk.js?hash=1#source",
+              abs_path: "/static/chunk.js?v=2#L10",
+              url: "https://www.ink-book.com/artists?ref=x#y",
+              function: "render",
+              lineno: 10,
+            },
+            {
+              filename: "/clean/path.js",
+              abs_path: "/clean/path.js",
+              function: "main",
+            },
+            null,
+            "skip-me",
+            { filename: 123, abs_path: null },
+          ],
+        },
+      },
+      null,
+      "not-an-object",
+      {
+        type: "Error",
+        value: 42,
+        stacktrace: { frames: "not-an-array" },
+      },
+      {
+        type: "Error",
+        stacktrace: { no_frames: true },
+      },
+    ]);
+
+    expect(list).toEqual([
+      {
+        type: "TypeError",
+        value:
+          "Cannot read props of undefined for [REDACTED_EMAIL] calling https://api.example/v1 phone [REDACTED_PHONE]",
+        stacktrace: {
+          frames: [
+            {
+              filename: "https://cdn.example/chunk.js",
+              abs_path: "/static/chunk.js",
+              url: "https://www.ink-book.com/artists",
+              function: "render",
+              lineno: 10,
+            },
+            {
+              filename: "/clean/path.js",
+              abs_path: "/clean/path.js",
+              function: "main",
+            },
+            null,
+            "skip-me",
+            { filename: 123, abs_path: null },
+          ],
+        },
+      },
+      null,
+      "not-an-object",
+      {
+        type: "Error",
+        value: 42,
+        stacktrace: { frames: "not-an-array" },
+      },
+      {
+        type: "Error",
+        stacktrace: { no_frames: true },
+      },
+    ]);
+    expect(scrubExceptionList("not-a-list")).toBe("not-a-list");
+    expect(scrubExceptionList(null)).toBeNull();
+
+    const scrubbed = posthogBeforeSend({
+      event: "$exception",
+      properties: {
+        $pathname: "/artists",
+        $exception_message:
+          "Boom email=leak@example.com url=https://x.test/a?b=1#c tel=+15551234567",
+        $exception_list: [
+          {
+            type: "Error",
+            value: "leak@example.com https://x.test/a?b=1#c +15551234567",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "https://assets.example/app.js?cache=1",
+                  abs_path: "https://assets.example/app.js?cache=1#L1",
+                  url: "//cdn.example/x.js?q=1",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(scrubbed?.properties?.["$exception_message"]).toBe(
+      "Boom email=[REDACTED_EMAIL] url=https://x.test/a tel=[REDACTED_PHONE]"
+    );
+    expect(scrubbed?.properties?.["$exception_list"]).toEqual([
+      {
+        type: "Error",
+        value: "[REDACTED_EMAIL] https://x.test/a [REDACTED_PHONE]",
+        stacktrace: {
+          frames: [
+            {
+              filename: "https://assets.example/app.js",
+              abs_path: "https://assets.example/app.js",
+              url: "//cdn.example/x.js",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("resolves exception pathnames from url, location fallbacks, and edge URLs", () => {
+    expect(normalizePostHogPath("")).toBe("/");
+    expect(resolveExceptionPathname({}, "/artists")).toBe("/artists");
+    expect(
+      resolveExceptionPathname({
+        $current_url: "https://www.ink-book.com/studio-slug?x=1#y",
+      })
+    ).toBe("/studio-slug");
+    expect(
+      resolveExceptionPathname({
+        $current_url: "   ",
+      })
+    ).toBe(normalizePostHogPath(window.location.pathname));
+    expect(
+      resolveExceptionPathname({
+        $current_url: "not-a-url",
+      })
+    ).toBe(normalizePostHogPath(window.location.pathname));
+    expect(
+      resolveExceptionPathname({
+        $current_url: "/relative/path?x=1",
+      })
+    ).toBe("/relative/path");
+    // Scheme-like but invalid absolute URL → catch + non-path → undefined → fallback.
+    expect(
+      resolveExceptionPathname(
+        { $current_url: "http://[" },
+        "/fallback-from-arg"
+      )
+    ).toBe("/fallback-from-arg");
+
+    const originalPath = window.location.pathname;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "/from-window" },
+    });
+    expect(resolveExceptionPathname(undefined)).toBe("/from-window");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "" },
+    });
+    expect(resolveExceptionPathname({})).toBe("/");
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: originalPath },
+    });
+
+    expect(
+      posthogBeforeSend({
+        event: "$exception",
+        properties: {
+          $current_url: "https://www.ink-book.com/api/auth/signup?x=1",
+        },
+      })
+    ).toBeNull();
+
+    expect(
+      scrubExceptionCapture({
+        event: "$exception",
+        properties: undefined,
+      }).properties
+    ).toEqual({});
+  });
+
+  it("resolves excluded path from $current_url when $pathname is absent", () => {
+    expect(
+      posthogBeforeSend({
+        event: "$exception",
+        properties: {
+          $current_url: "https://www.ink-book.com/api/auth/signup?x=1",
+        },
+      })
+    ).toBeNull();
   });
 });
 
@@ -241,5 +606,24 @@ describe("ensurePostHogStub + bootstrapPostHog", () => {
     expect(document.querySelectorAll('script[data-posthog="array"]')).toHaveLength(
       1
     );
+  });
+
+  it("appends array.js to document.head when no existing script tags are present", () => {
+    document
+      .querySelectorAll("script")
+      .forEach((node) => node.remove());
+    delete (window as PostHogWindow).posthog;
+
+    const appendSpy = vi.spyOn(document.head, "appendChild");
+    const client = ensurePostHogStub(window as PostHogWindow, document);
+    client.init("phc_test_unit_key", getPostHogInitConfig(DEFAULT_POSTHOG_HOST));
+
+    expect(appendSpy).toHaveBeenCalled();
+    const script = document.querySelector(
+      'script[data-posthog="array"]'
+    ) as HTMLScriptElement | null;
+    expect(script).not.toBeNull();
+    expect(script?.parentNode).toBe(document.head);
+    appendSpy.mockRestore();
   });
 });
