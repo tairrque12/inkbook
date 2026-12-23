@@ -23,7 +23,7 @@ describe("request emails", () => {
     for (const m of mails) {
       expect(m.subject).not.toMatch(/[\r\n<>]/);
       expect(m.html).toContain(`href="${roomUrl}"`);
-      expect(m.html).not.toMatch(/<script>|<img src=x>|<b>\$900/);
+      expect(m.html).not.toMatch(/<script|<img src=x|<b>\$900/i);
     }
     expect(mails[1].html).toContain("Tuesday, January 12, 10am");
     expect(mails[1].html).toContain("About 1 hour<");
