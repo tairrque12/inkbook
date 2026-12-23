@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { exchangeCodeForTokens, getOAuthConfig } from '@/lib/google-oauth'
+import { requireAuth } from '@/lib/admin-supabase'
+import { exchangeCodeForTokens, getOAuthConfig, oauthStateCookie, slugFromState } from '@/lib/google-oauth'
 import { SupabaseVaultTokenStore } from '@/services/artist-token-store'
 import { withApiMetrics } from '@/lib/posthog-metrics'
 
@@ -7,6 +8,7 @@ import { withApiMetrics } from '@/lib/posthog-metrics'
 const ERROR_COPY = {
   oauthDenied: 'Google authorization was denied. Close this window and try again.',
   missingParams: 'Missing code or state parameter.',
+  notSignedIn: 'Sign in to your inkbook dashboard, then connect your calendar again.',
   config: 'Server configuration error. Please contact support.',
   tokenExchange: 'Failed to exchange authorization code with Google. Please try again.',
   noRefreshToken:
@@ -24,7 +26,7 @@ function getSupabaseAdmin() {
 export const GET = withApiMetrics('/api/auth/google/callback', async (req: Request) => {
   const { searchParams } = new URL(req.url)
   const code = searchParams.get('code')
-  const slug = searchParams.get('state')
+  const state = searchParams.get('state')
   const oauthError = searchParams.get('error')
 
   if (oauthError) {
@@ -32,8 +34,13 @@ export const GET = withApiMetrics('/api/auth/google/callback', async (req: Reque
     return html(errorPage(ERROR_COPY.oauthDenied), 400)
   }
 
-  if (!code || !slug) {
+  if (!code || !state) {
     return html(errorPage(ERROR_COPY.missingParams), 400)
+  }
+
+  const slug = slugFromState(state, req.headers.get('cookie'))
+  if (!slug || !(await requireAuth(req, slug))) {
+    return html(errorPage(ERROR_COPY.notSignedIn), 403)
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000'
@@ -72,7 +79,10 @@ export const GET = withApiMetrics('/api/auth/google/callback', async (req: Reque
 })
 
 function html(body: string, status: number) {
-  return new Response(body, { status, headers: { 'Content-Type': 'text/html' } })
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/html', 'Set-Cookie': oauthStateCookie('', 0) },
+  })
 }
 
 function successPage(): string {
