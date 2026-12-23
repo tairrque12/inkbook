@@ -199,7 +199,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   }
 
   function selectTier(tier: PricingTier) {
-    setSelectedTier(tier);
+    // A new object each time, so choosing the same session again still counts as choosing it.
+    setSelectedTier({ ...tier });
     setPreferredBudget(`${tier.label} · ${tier.price}`);
     openBooking({ step: 1 });
   }
