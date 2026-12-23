@@ -111,6 +111,14 @@ export function RequestInbox({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-12">
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 bg-sun p-4 font-semibold text-ink lg:col-span-2">
+          This list didn&apos;t refresh, so it may be out of date.
+          <button type="button" onClick={load} className="btn btn-line">
+            Refresh
+          </button>
+        </div>
+      )}
       <div className={open ? "hidden lg:block" : ""}>
         <div role="group" aria-label="Filter requests" className="mb-4 grid grid-cols-2 gap-2">
           {BUCKETS.map(({ id, label }) => (

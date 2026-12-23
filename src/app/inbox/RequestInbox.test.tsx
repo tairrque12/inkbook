@@ -53,6 +53,20 @@ describe("RequestInbox", () => {
     });
   });
 
+  it("says so when the list cannot refresh after a save", async () => {
+    items = [base];
+    await open();
+    const online = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === "PATCH" || url.endsWith("/messages") ? online(url, init) : new Response("", { status: 500 })
+    ));
+    fireEvent.click(screen.getByRole("button", { name: "Send offer" }));
+    expect(await screen.findByText(/may be out of date/)).toBeInTheDocument();
+    vi.stubGlobal("fetch", online);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.queryByText(/may be out of date/)).not.toBeInTheDocument());
+  });
+
   it("warns when someone else is already booked that day", async () => {
     items = [base, { ...base, id: "c2", customerName: "Sam Lee", status: "confirmed", offer }];
     await open();
