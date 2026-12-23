@@ -172,19 +172,15 @@ export function BookingDrawer({
 
   // Reset / sync only when the drawer opens (not when parent date/tier props change mid-flow)
   const wasOpen = useRef(false);
-  const submitSession = useRef(0);
   // Closing by accident must not cost them what they typed.
-  const draft = useRef<{ piece: string | null } | null>(null);
+  const draft = useRef<{ piece: string | null; tier: PricingTier | null } | null>(null);
   useEffect(() => {
     if (!open) {
       if (wasOpen.current) {
         draft.current =
-          submitState === "success" || submitting ? null : { piece: pinnedReference?.id ?? null };
+          submitState === "success" ? null : { piece: pinnedReference?.id ?? null, tier: initialTier };
       }
       wasOpen.current = false;
-      submitSession.current += 1;
-      setSubmitting(false);
-      setUploading(false);
       return;
     }
     if (wasOpen.current) return;
@@ -192,13 +188,16 @@ export function BookingDrawer({
 
     const kept = draft.current;
     draft.current = null;
+    // A request still sending, or sent while this was closed: show how it went.
+    if (kept && (submitting || submitState === "success")) return;
     setSubmitState("idle");
     setSubmitError(null);
     setFieldErrors({});
     setProblem(null);
     setImageError(null);
     setTryingOn(false);
-    if (initialDate) onSelectDate(initialDate);
+    if (initialFlexible) onSelectDate(null);
+    else if (initialDate) onSelectDate(initialDate);
     const pinPlacement =
       PLACEMENTS.find((p) => p === pieceDisplayPlacement(pinnedReference?.placement)) ?? null;
 
@@ -206,7 +205,11 @@ export function BookingDrawer({
       const samePiece = kept.piece === (pinnedReference?.id ?? null);
       if (!samePiece || initialImage) setStep(initialStep);
       if (!samePiece && !spot) setPlacement(initialPlacement ?? pinPlacement ?? placement);
-      if (initialTier && !tierPicked) setSelectedTier(initialTier);
+      // Only a session chosen outside since last time replaces the one in here.
+      if (initialTier && initialTier !== kept.tier) {
+        setSelectedTier(initialTier);
+        setTierPicked(samePiece);
+      }
       if (initialFlexible) setFlexible(true);
       else if (initialDate) setFlexible(false);
       if (initialImage) addImages([initialImage]);
@@ -426,14 +429,12 @@ export function BookingDrawer({
     if (submitting || uploading) return;
     if (!idea.trim()) return goTo(1);
     if (!validateContact()) return;
-    const session = submitSession.current;
     setSubmitting(true);
     setUploading(true);
     setSubmitError(null);
     setSubmitState("idle");
     try {
       const referenceUrls = await uploadReferences();
-      if (session !== submitSession.current) return;
       setUploading(false);
       const sessionTier = selectedTier
         ? `${selectedTier.label} · ${selectedTier.price}`
@@ -474,7 +475,6 @@ export function BookingDrawer({
         throw new Error(data?.error || "Failed to send request");
       }
       const result = (await res.json().catch(() => null)) as { roomPath?: string } | null;
-      if (session !== submitSession.current) return;
       setRoomPath(result?.roomPath ?? null);
       // Zero-PII conversion event — artist slug only (no client email/name/phone/notes).
       captureBookingRequestSubmitted({ slug: artistSlug });
@@ -483,14 +483,11 @@ export function BookingDrawer({
       setImages([]);
       setImagePreviews([]);
     } catch (err) {
-      if (session !== submitSession.current) return;
       setSubmitState("error");
       setSubmitError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
-      if (session === submitSession.current) {
-        setUploading(false);
-        setSubmitting(false);
-      }
+      setUploading(false);
+      setSubmitting(false);
     }
   }
 
@@ -828,7 +825,9 @@ export function BookingDrawer({
                     aria-checked={anyDate}
                     aria-label="I'm flexible on dates"
                     onClick={() => {
-                      setFlexible((v) => !v);
+                      // No day stays picked behind this, on the page or here.
+                      if (!flexible) onSelectDate(null);
+                      setFlexible(!flexible);
                       setProblem(null);
                     }}
                     className={`flex min-h-[72px] items-center justify-between gap-4 px-4 py-3 text-left ${anyDate ? "bg-sun" : "bg-sheet hover:bg-sun/40"}`}

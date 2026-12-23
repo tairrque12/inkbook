@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { BookingDrawer } from "./BookingDrawer";
 import type { PricingTier, PortfolioItem } from "@/lib/mock-artists";
 
@@ -288,7 +288,7 @@ describe("BookingDrawer", () => {
     expect(preview.getAttribute("src") ?? "").toContain("blob:http://localhost/preview-1");
   });
 
-  it("ignores a stale submit after the drawer is closed and reopened", async () => {
+  it("shows how a request went when the drawer was closed while sending", async () => {
     let resolveContact: ((value: { ok: boolean; json: () => Promise<unknown> }) => void) | undefined;
     fetchMock.mockImplementation(
       () =>
@@ -337,10 +337,64 @@ describe("BookingDrawer", () => {
       json: async () => ({ success: true }),
     });
 
-    await waitFor(() => {
-      expect(screen.queryByTestId("booking-confirmation")).not.toBeInTheDocument();
-    });
+    expect(await screen.findByTestId("booking-confirmation")).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    rerender(<BookingDrawer open={false} {...closedProps} />);
+    rerender(<BookingDrawer {...closedProps} open />);
     expect(screen.getByLabelText(/Your idea/i)).toHaveValue("");
   });
-});
 
+  it("keeps everything when a send fails after closing", async () => {
+    let fail: (() => void) | undefined;
+    fetchMock.mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error("Offline")))));
+    const props = { onClose, artistName: "Miguel", artistSlug: "miguel", openDates: [], selectedDate: null, onSelectDate, initialPlacement: "Forearm" };
+    const { rerender } = render(<BookingDrawer open {...props} />);
+    type(/Your idea/i, "A koi");
+    next();
+    next();
+    next();
+    type(/Your name/i, "Alex");
+    type(/^Email/i, "alex@example.test");
+    fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    rerender(<BookingDrawer open={false} {...props} />);
+    fail?.();
+    rerender(<BookingDrawer open {...props} />);
+    expect(await screen.findByText("Offline")).toBeVisible();
+    expect(screen.getByLabelText(/Your name/i)).toHaveValue("Alex");
+  });
+
+  it("keeps the flexible choice and the size-based session on reopen", () => {
+    function Page({ open }: { open: boolean }) {
+      const [date, setDate] = useState<string | null>("2026-12-22");
+      return (
+        <BookingDrawer
+          open={open}
+          onClose={onClose}
+          artistName="Miguel"
+          artistSlug="miguel"
+          pricing={pricing}
+          openDates={["2026-12-22"]}
+          pinnedReference={pinned}
+          initialStep={2}
+          initialTier={pricing[1]}
+          initialDate={date}
+          selectedDate={date}
+          onSelectDate={setDate}
+          now={new Date("2026-12-19T12:00:00")}
+        />
+      );
+    }
+    const { rerender } = render(<Page open />);
+    fireEvent.change(screen.getByLabelText(/Size in inches/i), { target: { value: "2" } });
+    next();
+    expect(screen.getByRole("button", { name: "Tue, Dec 22" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("switch"));
+    rerender(<Page open={false} />);
+    rerender(<Page open />);
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Back to Body/i }));
+    expect(screen.getByRole("button", { name: /^Small/ })).toHaveAttribute("aria-pressed", "true");
+  });
+});

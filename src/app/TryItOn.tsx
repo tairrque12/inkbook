@@ -14,6 +14,22 @@ type Point = { x: number; y: number };
 
 const MAX_SIDE = 1400;
 
+/** Their own design is painted, so a picked file never becomes an element's address. */
+function OwnThumb({ src }: { src: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    loadImage(src)
+      .then((img) => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const x = (img.naturalWidth - side) / 2;
+        const y = (img.naturalHeight - side) / 2;
+        ref.current?.getContext("2d")?.drawImage(img, x, y, side, side, 0, 0, 128, 128);
+      })
+      .catch(() => undefined); // the tracing step already tells them it couldn't be read
+  }, [src]);
+  return <canvas ref={ref} width={128} height={128} aria-hidden className="h-full w-full" />;
+}
+
 /**
  * Place a stencil on a photo of your own skin. Everything happens on the
  * device; the photo only leaves it if the client attaches the result.
@@ -38,7 +54,7 @@ export function TryItOn({
   const urls = useRef<string[]>([]);
 
   const [hasPhoto, setHasPhoto] = useState(false);
-  const [items, setItems] = useState(art);
+  const [own, setOwn] = useState<Art[]>([]);
   const [chosen, setChosen] = useState(art[0]?.src ?? null);
   const [mode, setMode] = useState<"place" | "draw">("place");
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +148,7 @@ export function TryItOn({
     setError(null);
     const url = URL.createObjectURL(file);
     urls.current.push(url);
-    setItems((prev) => [...prev, { label: "Your design", src: url }]);
+    setOwn((prev) => [...prev, { label: "Your design", src: url }]);
     setChosen(url);
   }
 
@@ -250,7 +266,7 @@ export function TryItOn({
 
           <div className="flex shrink-0 flex-col gap-3 overflow-y-auto border-t border-line p-4 sm:w-72 sm:border-l sm:border-t-0">
             <div className="flex gap-2 overflow-x-auto">
-              {items.map((a) => (
+              {[...art, ...own].map((a, i) => (
                 <button
                   key={a.src}
                   type="button"
@@ -262,8 +278,12 @@ export function TryItOn({
                   }}
                   className={`h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 bg-sheet ${chosen === a.src ? "border-stencil" : "border-line"}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- may be a blob: URL */}
-                  <img src={safeImageSrc(readyStencil(a.src) ?? a.src)} alt="" className="h-full w-full object-cover" />
+                  {i < art.length ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- small, already sized stencil
+                    <img src={safeImageSrc(readyStencil(art[i].src) ?? art[i].src)} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <OwnThumb src={a.src} />
+                  )}
                 </button>
               ))}
               <label className="flex h-16 w-20 shrink-0 cursor-pointer items-center justify-center rounded-md border border-dashed border-ink/35 bg-sheet px-1 text-center text-xs font-semibold text-stencil">
