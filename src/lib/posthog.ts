@@ -16,6 +16,8 @@ export const POSTHOG_EXCLUDED_ROOTS = [
   "/dashboard",
   "/onboarding",
   "/welcome",
+  // Private client pages: the URL itself is the key.
+  "/request",
 ] as const;
 
 /**

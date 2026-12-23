@@ -1,7 +1,41 @@
+import { randomBytes, timingSafeEqual } from 'crypto'
+
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.readonly',
   'https://www.googleapis.com/auth/calendar.events',
 ] as const
+
+/** Holds the one-time state while the artist is away at Google. */
+export const OAUTH_STATE_COOKIE = 'inkbook-gcal'
+
+export function newOAuthState(slug: string): string {
+  return `${slug}.${randomBytes(24).toString('base64url')}`
+}
+
+/**
+ * The slug a callback is for, or null when its state is not the one this
+ * browser was given. Stops someone passing an artist a link that attaches a
+ * stranger's calendar.
+ */
+export function slugFromState(state: string, cookieHeader: string | null): string | null {
+  const prefix = `${OAUTH_STATE_COOKIE}=`
+  const saved = (cookieHeader ?? '')
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(prefix))
+    ?.slice(prefix.length)
+  if (!saved) return null
+  const a = Buffer.from(saved)
+  const b = Buffer.from(state)
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+  const [slug, nonce] = state.split('.')
+  return slug && nonce ? slug : null
+}
+
+export function oauthStateCookie(value: string, maxAge: number): string {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
+  return `${OAUTH_STATE_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/api/auth/google; Max-Age=${maxAge}${secure}`
+}
 
 export const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
@@ -31,7 +65,7 @@ export function getReconnectUrl(baseUrl: string, slug: string): string {
   return `${baseUrl}/api/auth/google/${slug}`
 }
 
-export function buildAuthUrl(config: OAuthConfig, slug: string): URL {
+export function buildAuthUrl(config: OAuthConfig, state: string): URL {
   const url = new URL(GOOGLE_AUTH_ENDPOINT)
   url.searchParams.set('client_id', config.clientId)
   url.searchParams.set('redirect_uri', config.redirectUri)
@@ -39,7 +73,7 @@ export function buildAuthUrl(config: OAuthConfig, slug: string): URL {
   url.searchParams.set('scope', GOOGLE_SCOPES.join(' '))
   url.searchParams.set('access_type', 'offline')
   url.searchParams.set('prompt', 'consent')
-  url.searchParams.set('state', slug)
+  url.searchParams.set('state', state)
   return url
 }
 

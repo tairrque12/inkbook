@@ -21,6 +21,13 @@ const RESERVED_SLUGS = new Set([
   "welcome",
   "miguel",
   "privacy",
+  // Real routes: a page under one of these names could never be reached.
+  "artists",
+  "dashboard",
+  "onboarding",
+  "portfolio",
+  "request",
+  "tattoo-booking-software",
 ]);
 
 export const GET = withApiMetrics("/api/auth/signup", async (req: NextRequest) => {

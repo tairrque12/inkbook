@@ -50,6 +50,8 @@ async function capture(
 const LIVE_SLOTS = ["2026-12-22", "2026-12-28", "2027-01-05", "2027-01-06"];
 
 async function mockAvailability(page: import("@playwright/test").Page) {
+  // The fixtures use fixed dates, so the browser clock is fixed too.
+  await page.clock.setFixedTime(new Date("2026-12-19T12:00:00"));
   await page.route("**/api/availability/miguel", async (route) => {
     await route.fulfill({
       status: 200,
@@ -129,8 +131,8 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     if (await openDay.count()) {
       await openDay.click();
       await expect(openDay).toHaveAttribute("aria-pressed", "true");
-      await expect(openDay).toHaveCSS("background-color", "rgb(212, 175, 106)");
-      await expect(openDay).toHaveCSS("color", "rgb(10, 10, 11)");
+      await expect(openDay).toHaveCSS("background-color", "rgb(11, 11, 12)");
+      await expect(openDay).toHaveCSS("color", "rgb(255, 255, 255)");
     }
 
     const step2 = await capture(page, "booking-step2-390.png");

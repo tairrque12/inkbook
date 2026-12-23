@@ -63,7 +63,7 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await expect(page.getByRole("link", { name: "inkbook", exact: true })).toBeVisible();
     await expect(page.getByText(/Books Open/i)).toBeVisible();
     await expect(page.getByRole("tab", { name: /Work/i })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { name: "Selected Work" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Selected work" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Book with Miguel/i })).toBeVisible();
     await expect(page.getByText(/NEXT OPEN/i)).toBeVisible();
     // No per-piece dollar prices on grid cards
@@ -106,7 +106,7 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await expect(page.getByRole("heading", { name: "Miguel", exact: true })).toBeVisible();
     await expect(page.getByText(/Books Open/i)).toBeVisible();
     await expect(page.getByRole("tab", { name: /Work/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Selected Work" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Selected work" })).toBeVisible();
 
     const layout = await page.evaluate(() => {
       const main = document.querySelector(".artist-storefront > div");
@@ -114,30 +114,28 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
       const hero = document.querySelector('[data-testid="profile-hero-frame"]');
       const heroRect = hero?.getBoundingClientRect();
       const name = document.querySelector("h1")?.getBoundingClientRect();
-      const tabs = document.querySelector('[role="tablist"]')?.getBoundingClientRect();
       const dock = document.querySelector(".artist-dock")?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
         contentWidth: rect?.width ?? 0,
+        heroTop: heroRect?.top ?? 0,
         heroWidth: heroRect?.width ?? 0,
         heroHeight: heroRect?.height ?? 0,
         nameBottom: name?.bottom ?? 0,
-        tabsBottom: tabs?.bottom ?? 0,
         dockTop: dock?.top ?? window.innerHeight,
       };
     });
 
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
-    expect(layout.contentWidth).toBeLessThanOrEqual(980);
-    expect(layout.heroWidth).toBeGreaterThanOrEqual(330);
-    expect(layout.heroWidth).toBeLessThanOrEqual(390);
+    expect(layout.contentWidth).toBeLessThanOrEqual(1320);
+    expect(layout.heroWidth).toBeGreaterThanOrEqual(400);
+    expect(layout.heroWidth).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.heroHeight).toBeGreaterThanOrEqual(410);
-    expect(layout.heroHeight).toBeLessThanOrEqual(490);
+    expect(layout.heroHeight).toBeLessThanOrEqual(layout.innerHeight);
+    expect(layout.heroTop).toBeLessThan(layout.dockTop - 150);
     expect(layout.nameBottom).toBeLessThan(layout.dockTop);
-    expect(layout.tabsBottom).toBeLessThan(layout.dockTop);
-    expect(layout.tabsBottom).toBeLessThanOrEqual(layout.innerHeight);
 
     await page.getByTestId("portfolio-section").getByRole("button", { name: /Inspect / }).first().click();
     await expect(page.getByRole("dialog", { name: "Piece details" })).toBeVisible();
@@ -157,6 +155,8 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Deterministic live slots for calendar regression (same source as /admin)
+    // The fixtures use fixed dates, so the browser clock is fixed too.
+    await page.clock.setFixedTime(new Date("2026-12-19T12:00:00"));
     await page.route("**/api/availability/miguel", async (route) => {
       await route.fulfill({
         status: 200,
@@ -190,6 +190,8 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
 
   test("submitting a pinned piece includes the reference in /api/contact", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // The fixtures use fixed dates, so the browser clock is fixed too.
+    await page.clock.setFixedTime(new Date("2026-12-19T12:00:00"));
     await page.route("**/api/availability/miguel", async (route) => {
       await route.fulfill({
         status: 200,

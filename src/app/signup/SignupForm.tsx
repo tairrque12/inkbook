@@ -101,7 +101,7 @@ export function SignupForm() {
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {/* Name */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Your name
         </label>
         <input
@@ -117,11 +117,11 @@ export function SignupForm() {
 
       {/* Slug */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Your booking URL
         </label>
         <div className="relative">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted text-sm pointer-events-none">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-graphite text-sm pointer-events-none">
             {baseUrl}/
           </span>
           <input
@@ -137,15 +137,15 @@ export function SignupForm() {
           />
         </div>
         {slug && (
-          <p className="text-[10px] mt-1.5">
+          <p className="text-xs mt-1.5">
             {slugChecking ? (
-              <span className="text-muted">Checking availability…</span>
+              <span className="text-graphite">Checking availability…</span>
             ) : slugAvailable === true ? (
-              <span className="text-green-500">✓ {baseUrl}/{slug} is available</span>
+              <span className="text-open">✓ {baseUrl}/{slug} is available</span>
             ) : slugAvailable === false ? (
-              <span className="text-red-400">✗ That URL is already taken</span>
+              <span className="text-alarm">✗ That URL is already taken</span>
             ) : (
-              <span className="text-muted">{baseUrl}/{slug}</span>
+              <span className="text-graphite">{baseUrl}/{slug}</span>
             )}
           </p>
         )}
@@ -153,7 +153,7 @@ export function SignupForm() {
 
       {/* Email */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Email
         </label>
         <input
@@ -168,7 +168,7 @@ export function SignupForm() {
 
       {/* Password */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Password
         </label>
         <input
@@ -183,18 +183,18 @@ export function SignupForm() {
       </div>
 
       {error && (
-        <p className="text-red-400 text-sm">{error}</p>
+        <p className="text-alarm text-sm">{error}</p>
       )}
 
       <button
         type="submit"
         disabled={loading || !slug || slugAvailable === false || slugChecking}
-        className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="btn btn-primary"
       >
         {loading ? "One moment…" : "Continue →"}
       </button>
 
-      <p className="text-[10px] text-muted text-center">
+      <p className="text-xs text-graphite text-center">
         Your account is created at the end of setup.
       </p>
     </form>

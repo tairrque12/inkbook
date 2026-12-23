@@ -21,6 +21,7 @@ export const ROBOTS_DISALLOW = [
   "/onboarding",
   "/api",
   "/welcome",
+  "/request",
 ] as const;
 
 function isValidSlug(slug: unknown): slug is string {

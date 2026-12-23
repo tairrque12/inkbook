@@ -1,17 +1,24 @@
 import * as bcrypt from 'bcryptjs'
+import { timingSafeEqual } from 'crypto'
 
 const COOKIE_NAME = 'inkbook-admin'
 const TTL_MS = 24 * 60 * 60 * 1000  // 24 hours
 
-function getSecret(): string {
-  return process.env.ADMIN_TOKEN_SECRET ?? process.env.ADMIN_PASSWORD ?? 'dev-secret'
+export function getAuthSecret(): string {
+  const secret = process.env.ADMIN_TOKEN_SECRET || process.env.ADMIN_PASSWORD
+  if (secret) return secret
+  // A well-known fallback in production would let anyone sign their own session.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('ADMIN_TOKEN_SECRET must be set')
+  }
+  return 'dev-secret'
 }
 
 async function hmacSign(payload: string): Promise<string> {
   const enc = new TextEncoder()
   const key = await crypto.subtle.importKey(
     'raw',
-    enc.encode(getSecret()),
+    enc.encode(getAuthSecret()),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
@@ -21,8 +28,9 @@ async function hmacSign(payload: string): Promise<string> {
 }
 
 async function hmacVerify(payload: string, sig: string): Promise<boolean> {
-  const expected = await hmacSign(payload)
-  return expected === sig
+  const expected = Buffer.from(await hmacSign(payload))
+  const given = Buffer.from(sig)
+  return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
 export async function createSessionToken(slug: string): Promise<string> {
@@ -39,7 +47,8 @@ export async function verifySessionToken(token: string, slug: string): Promise<b
     const payload = Buffer.from(b64, 'base64url').toString('utf8')
     const [tokenSlug, expiresAtStr] = payload.split(':')
     if (tokenSlug !== slug) return false
-    if (Date.now() > parseInt(expiresAtStr, 10)) return false
+    const expiresAt = parseInt(expiresAtStr, 10)
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return false
     return hmacVerify(payload, sig)
   } catch {
     return false

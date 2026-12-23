@@ -6,14 +6,13 @@ import Link from "next/link";
 import { resetPostHogUser } from "@/lib/posthog";
 import { AvailabilityEditor } from "./AvailabilityEditor";
 import { PricingEditor } from "./PricingEditor";
+import type { PortfolioItem } from "@/lib/mock-artists";
 import { PortfolioEditor } from "./PortfolioEditor";
+import { ProfileEditor, type ProfileFields } from "./ProfileEditor";
+import { RequestInbox } from "../../inbox/RequestInbox";
+import { Wordmark } from "../../SiteChrome";
 
-type Tab = "portfolio" | "availability" | "pricing" | "account";
-
-interface PortfolioItem {
-  id: string;
-  imageUrl: string;
-}
+type Tab = "requests" | "profile" | "portfolio" | "availability" | "pricing" | "account";
 
 interface Props {
   slug: string;
@@ -22,6 +21,7 @@ interface Props {
   initialPricing: PricingTier[];
   initialAvailableDates: string[];
   initialPortfolio: PortfolioItem[];
+  initialProfile: ProfileFields;
 }
 
 interface PricingTier {
@@ -32,9 +32,14 @@ interface PricingTier {
   description: string;
 }
 
-export function DashboardClient({ slug, name, plan, initialPricing, initialAvailableDates, initialPortfolio }: Props) {
+export function DashboardClient({ slug, name, plan, initialPricing, initialAvailableDates, initialPortfolio, initialProfile }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("portfolio");
+  const [tab, setTab] = useState<Tab>("requests");
+  const [dates, setDates] = useState(initialAvailableDates);
+  const [pricing, setPricing] = useState(initialPricing);
+  const [portfolio, setPortfolio] = useState(initialPortfolio);
+  const [profile, setProfile] = useState(initialProfile);
+  const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -47,6 +52,17 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
     });
     resetPostHogUser();
     router.push("/login");
+  }
+
+  async function copyLink() {
+    const url = `https://www.ink-book.com/${slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt("Copy your link", url);
+    }
   }
 
   async function handleDeleteAccount() {
@@ -72,128 +88,118 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
   }
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "portfolio", label: "Portfolio" },
+    { id: "requests", label: "Requests" },
     { id: "availability", label: "Availability" },
+    { id: "portfolio", label: "Portfolio" },
     { id: "pricing", label: "Pricing" },
+    { id: "profile", label: "Profile" },
     { id: "account", label: "Account" },
   ];
 
   return (
-    <main className="bg-black min-h-screen">
-      {/* Nav */}
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-border">
-        <Link
-          href="/"
-          className="text-cream font-semibold tracking-widest text-sm uppercase hover:opacity-70 transition-opacity"
-        >
-          inkbook
-        </Link>
-        <div className="flex items-center gap-5">
-          <Link
-            href={`/${slug}`}
-            target="_blank"
-            className="text-muted text-xs tracking-wider uppercase hover:text-cream transition-colors"
-          >
-            View profile ↗
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="text-muted text-xs tracking-wider uppercase hover:text-cream transition-colors"
-          >
+    <div className="min-h-screen">
+      <header className="border-b-2 border-ink">
+        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-4 sm:px-8">
+          <Wordmark />
+          <button type="button" onClick={handleLogout} className="btn px-3 text-graphite hover:text-ink">
             Sign out
           </button>
         </div>
-      </nav>
+      </header>
 
-      {/* Header */}
-      <div className="px-6 pt-12 pb-8 max-w-3xl mx-auto">
-        <p className="text-[10px] tracking-[0.45em] uppercase text-muted mb-2">
-          {plan === "free" ? "Free plan" : plan}
-        </p>
-        <h1 className="text-3xl md:text-4xl font-light text-cream">{name}</h1>
-        <p className="text-muted text-sm mt-1">inkbook.io/{slug}</p>
-      </div>
+      <main className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-display text-[clamp(4.4rem,10vw,8rem)] leading-[0.92]">{profile.name || name}</h1>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={copyLink} className="btn btn-line">
+              {copied ? "Copied" : `Copy ink-book.com/${slug}`}
+            </button>
+            <Link href={`/${slug}`} target="_blank" className="btn btn-quiet">
+              View my page
+            </Link>
+          </div>
+        </div>
 
-      {/* Tabs */}
-      <div className="border-b border-border px-6">
-        <div className="max-w-3xl mx-auto flex gap-0">
+        <div role="group" aria-label="Dashboard sections" className="mt-7 flex gap-6 overflow-x-auto border-b border-line">
           {tabs.map((t) => (
             <button
               key={t.id}
+              type="button"
+              aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`px-5 py-3 text-xs tracking-widest uppercase transition-colors border-b-2 -mb-px ${
-                tab === t.id
-                  ? "text-cream border-cream"
-                  : "text-muted border-transparent hover:text-cream"
-              }`}
+              className={`relative min-h-12 shrink-0 text-[15px] font-semibold ${tab === t.id ? "text-ink" : "text-graphite hover:text-ink"}`}
             >
               {t.label}
+              {tab === t.id && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-stencil" />}
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Tab content */}
-      <div className="px-6 py-10 max-w-3xl mx-auto">
-        {tab === "portfolio" && (
-          <PortfolioEditor slug={slug} initialItems={initialPortfolio} />
-        )}
+        <div className="pt-8">
+        <div hidden={tab !== "requests"}>
+          <RequestInbox
+            slug={slug}
+            pricing={pricing}
+            openDates={dates}
+            onDateClosed={(date) => setDates((prev) => prev.filter((d) => d !== date))}
+          />
+        </div>
 
-        {tab === "availability" && (
-          <AvailabilityEditor slug={slug} initialDates={initialAvailableDates} />
-        )}
+        {tab === "profile" && <ProfileEditor slug={slug} initial={profile} onSaved={setProfile} />}
 
-        {tab === "pricing" && (
-          <PricingEditor slug={slug} initialTiers={initialPricing} />
-        )}
+        {tab === "portfolio" && <PortfolioEditor slug={slug} initialItems={portfolio} onChange={setPortfolio} />}
+
+        {tab === "availability" && <AvailabilityEditor slug={slug} initialDates={dates} onSaved={setDates} />}
+
+        {tab === "pricing" && <PricingEditor slug={slug} initialTiers={pricing} onSaved={setPricing} />}
 
         {tab === "account" && (
-          <div className="flex flex-col gap-8">
+          <div className="flex max-w-2xl flex-col gap-8">
             <div>
-              <h2 className="text-cream text-lg font-light mb-1">Account settings</h2>
-              <p className="text-muted text-sm">Manage your inkbook account.</p>
+              <h2 className="text-ink text-xl font-semibold mb-1">Account settings</h2>
+              <p className="text-graphite text-sm">Manage your inkbook account.</p>
             </div>
 
-            <div className="border border-border p-6 flex flex-col gap-4">
+            <div className="rounded-md border border-line bg-sheet p-6 flex flex-col gap-4">
               <div>
-                <p className="text-[10px] tracking-widest uppercase text-muted mb-1">Plan</p>
-                <p className="text-cream capitalize">{plan === "free" ? "Free" : plan}</p>
+                <p className="text-xs text-graphite mb-1">Plan</p>
+                <p className="text-ink capitalize">{plan === "free" ? "Free" : plan}</p>
               </div>
               <div>
-                <p className="text-[10px] tracking-widest uppercase text-muted mb-1">Booking URL</p>
-                <p className="text-cream">inkbook.io/{slug}</p>
+                <p className="text-xs text-graphite mb-1">Booking URL</p>
+                <p className="text-ink">ink-book.com/{slug}</p>
               </div>
             </div>
 
-            <div className="border border-red-900/40 p-6 flex flex-col gap-4">
+            <div className="rounded-md border border-alarm/40 bg-sheet p-6 flex flex-col gap-4">
               <div>
-                <p className="text-red-400 text-[10px] tracking-widest uppercase mb-1">Danger zone</p>
-                <p className="text-cream text-sm font-light mb-1">Delete your account</p>
-                <p className="text-muted text-xs leading-relaxed">
+                <p className="text-alarm text-xs mb-1">Danger zone</p>
+                <p className="text-ink text-sm mb-1">Delete your account</p>
+                <p className="text-graphite text-xs leading-relaxed">
                   This will permanently delete your profile, portfolio, and all associated data.
                   Your booking page will go offline immediately. This cannot be undone.
                 </p>
               </div>
 
-              {deleteError && <p className="text-red-400 text-xs">{deleteError}</p>}
+              {deleteError && <p className="text-alarm text-xs">{deleteError}</p>}
 
               {deleteConfirm ? (
                 <div className="flex flex-col gap-3">
-                  <p className="text-red-400 text-sm">
+                  <p className="text-alarm text-sm">
                     Are you sure? This action is permanent and cannot be reversed.
                   </p>
                   <div className="flex gap-3">
                     <button
                       onClick={handleDeleteAccount}
                       disabled={deleting}
-                      className="h-10 px-6 bg-red-600 text-white text-xs tracking-widest uppercase hover:bg-red-500 transition-colors disabled:opacity-40"
+                      className="h-10 px-6 bg-alarm text-white text-xs hover:bg-alarm transition-colors disabled:opacity-40"
                     >
                       {deleting ? "Deleting…" : "Yes, delete my account"}
                     </button>
                     <button
                       onClick={() => setDeleteConfirm(false)}
                       disabled={deleting}
-                      className="h-10 px-6 border border-border text-muted text-xs tracking-widest uppercase hover:text-cream transition-colors"
+                      className="h-10 px-6 border border-line text-graphite text-xs hover:text-ink transition-colors"
                     >
                       Cancel
                     </button>
@@ -202,7 +208,7 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
               ) : (
                 <button
                   onClick={handleDeleteAccount}
-                  className="self-start h-10 px-6 border border-red-900/60 text-red-400 text-xs tracking-widest uppercase hover:border-red-600 hover:text-red-300 transition-colors"
+                  className="self-start h-10 px-6 border border-alarm/40 text-alarm text-xs hover:border-alarm/40 hover:text-alarm transition-colors"
                 >
                   Delete account
                 </button>
@@ -210,7 +216,8 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
             </div>
           </div>
         )}
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

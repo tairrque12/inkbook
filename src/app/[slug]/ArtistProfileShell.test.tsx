@@ -142,13 +142,17 @@ vi.mock("./PaymentGrid", () => ({
 
 describe("ArtistProfileShell", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-19T12:00:00") });
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal(
       "matchMedia",
       vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     );
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("renders Obsidian profile chrome: books-open pill, tabs, floating book bar", () => {
     render(<ArtistProfileShell artist={artist} />);
@@ -159,7 +163,7 @@ describe("ArtistProfileShell", () => {
     expect(screen.getByRole("tab", { name: /Work \(1\)/i })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /Book with Miguel/i })).toBeVisible();
     expect(screen.getByText(/NEXT OPEN/i)).toBeVisible();
-    expect(screen.getByText("Tue, Dec 22")).toBeVisible();
+    expect(screen.getAllByText("Tue, Dec 22")[0]).toBeVisible();
   });
 
   it("renders viral artist-acquisition footer linking to tattoo booking software", () => {

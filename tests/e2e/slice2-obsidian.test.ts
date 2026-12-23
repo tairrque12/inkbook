@@ -67,11 +67,11 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
     await page.goto("/");
-    await page.waitForSelector('img[alt="Miguel tattoo portfolio hero"]');
+    await page.waitForSelector('h1');
     await page.waitForTimeout(700);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Book real tattoo artists/i
+      /^inked$/i
     );
     await expect(
       page.getByRole("navigation", { name: /primary/i }).getByRole("link", {
@@ -80,10 +80,10 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     ).toHaveAttribute("href", "/login");
 
     const primaryCta = page
-      .getByRole("link", { name: /find & book an artist/i })
+      .getByRole("link", { name: /^start a tattoo$/i })
       .first();
     const secondaryCta = page
-      .getByRole("link", { name: /i'm an artist — claim free page/i })
+      .getByRole("link", { name: /i'm an artist, claim my page/i })
       .first();
     await expect(primaryCta).toBeVisible();
     await expect(primaryCta).toHaveAttribute("href", "/artists");
@@ -97,26 +97,24 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     expect(primaryBox!.y + primaryBox!.height).toBeLessThanOrEqual(844);
     expect(secondaryBox!.y + secondaryBox!.height).toBeLessThanOrEqual(844);
 
-    const heroImg = page.locator('img[alt="Miguel tattoo portfolio hero"]');
+    const heroImg = page.getByRole("main").locator("img").first();
     await expect(heroImg).toBeVisible();
-    await expect(heroImg).toHaveAttribute("src", /MiguelTat1/i);
+    await expect(heroImg).toHaveAttribute("src", /cutouts\/MiguelTat/i);
 
     const fontVars = await page.evaluate(() => {
       const html = document.documentElement;
       const styles = getComputedStyle(html);
       return {
-        playfair: styles.getPropertyValue("--font-playfair").trim(),
-        jakarta: styles.getPropertyValue("--font-jakarta").trim(),
+        body: styles.getPropertyValue("--font-body").trim(),
         bodyFamily: getComputedStyle(document.body).fontFamily,
         headingFamily: getComputedStyle(
           document.querySelector("h1") as HTMLElement
         ).fontFamily,
       };
     });
-    expect(fontVars.playfair.length).toBeGreaterThan(0);
-    expect(fontVars.jakarta.length).toBeGreaterThan(0);
-    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/jakarta|plus jakarta/i);
-    expect(fontVars.headingFamily.toLowerCase()).toMatch(/playfair/i);
+    expect(fontVars.body.length).toBeGreaterThan(0);
+    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/bricolage/i);
+    expect(fontVars.headingFamily.toLowerCase()).toMatch(/shoulders/i);
 
     const shot = await capture(page, "home-390-fold.png", false);
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
@@ -145,17 +143,17 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     });
 
     await page.goto("/");
-    await page.waitForSelector('img[alt="Miguel tattoo portfolio hero"]');
+    await page.waitForSelector('h1');
     await page.waitForTimeout(700);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Book real tattoo artists/i
+      /^inked$/i
     );
 
     const primaryCta = page
-      .getByRole("link", { name: /find & book an artist/i })
+      .getByRole("link", { name: /^start a tattoo$/i })
       .first();
     const secondaryCta = page
-      .getByRole("link", { name: /i'm an artist — claim free page/i })
+      .getByRole("link", { name: /i'm an artist, claim my page/i })
       .first();
     const primaryBox = await primaryCta.boundingBox();
     const secondaryBox = await secondaryCta.boundingBox();

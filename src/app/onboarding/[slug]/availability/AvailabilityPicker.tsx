@@ -35,13 +35,13 @@ function CalendarMonth({
 
   return (
     <div>
-      <p className="text-cream text-sm font-medium mb-4 tracking-wide">
+      <p className="text-ink text-sm font-medium mb-4 ">
         {MONTH_NAMES[month]} {year}
       </p>
 
       <div className="grid grid-cols-7 mb-1">
         {DAY_LABELS.map((d) => (
-          <div key={d} className="text-center text-[10px] text-[#3a3a3a] py-1">{d}</div>
+          <div key={d} className="text-center text-xs text-graphite py-1">{d}</div>
         ))}
       </div>
 
@@ -55,11 +55,11 @@ function CalendarMonth({
           const isPast  = new Date(year, month, d) < todayMidnight;
           const isOn    = selected.has(dateStr);
 
-          let cls = "text-[#555] cursor-default";
+          let cls = "text-graphite cursor-default";
           if (!isPast) {
             cls = isOn
-              ? "bg-green-600 text-white cursor-pointer ring-1 ring-green-400"
-              : "text-[#888] hover:bg-[#1a1a1a] cursor-pointer";
+              ? "bg-sun text-ink font-bold cursor-pointer ring-1 ring-open"
+              : "text-graphite hover:bg-sheet cursor-pointer";
           }
 
           return (
@@ -240,18 +240,18 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
   return (
     <div className="flex flex-col gap-6">
       {/* Legend */}
-      <div className="flex items-center gap-4 text-[10px] text-[#555]">
+      <div className="flex items-center gap-4 text-xs text-graphite">
         <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-green-600 inline-block" /> Available
+          <span className="w-3 h-3 rounded-sm bg-sun inline-block" /> Available
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-[#1a1a1a] border border-[#333] inline-block" /> Click to select
+          <span className="w-3 h-3 rounded-sm bg-sheet border border-line inline-block" /> Click to select
         </span>
       </div>
 
       {/* Selected count */}
       {selected.size > 0 && (
-        <p className="text-cream text-sm">
+        <p className="text-ink text-sm">
           {selected.size} date{selected.size !== 1 ? "s" : ""} selected
         </p>
       )}
@@ -269,9 +269,9 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
         ))}
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <p className="text-alarm text-sm">{error}</p>}
       {statusMsg && !error && (
-        <p className="text-muted text-sm">{statusMsg}</p>
+        <p className="text-graphite text-sm">{statusMsg}</p>
       )}
 
       <div className="flex flex-col gap-3 pt-2">
@@ -279,7 +279,7 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
           type="button"
           onClick={handleCreateAccount}
           disabled={saving}
-          className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="btn btn-primary"
         >
           {saving ? statusMsg || "Creating your account…" : "Create my account →"}
         </button>
@@ -287,7 +287,7 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
           type="button"
           onClick={handleSkip}
           disabled={saving}
-          className="h-10 text-muted text-xs tracking-wider uppercase hover:text-cream transition-colors"
+          className="h-10 text-graphite text-xs hover:text-ink transition-colors"
         >
           Skip availability for now
         </button>

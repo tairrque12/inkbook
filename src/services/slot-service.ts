@@ -35,6 +35,12 @@ interface SlotRow {
   created_at: string
 }
 
+interface Filter extends PromiseLike<{ error: { message: string } | null }> {
+  eq(col: string, val: string): Filter
+  gte(col: string, val: string): Filter
+  lt(col: string, val: string): Filter
+}
+
 interface SupabaseClient {
   from(table: string): {
     select(cols?: string): {
@@ -48,8 +54,8 @@ interface SupabaseClient {
       }
     }
     insert(row: object): { select(): { single(): Promise<{ data: SlotRow | null; error: { message: string } | null }> } }
-    update(patch: object): { eq(col: string, val: string): Promise<{ error: { message: string } | null }> }
-    delete(): { eq(col: string, val: string): Promise<{ error: { message: string } | null }> }
+    update(patch: object): Filter
+    delete(): Filter
   }
 }
 
@@ -113,20 +119,36 @@ export class SlotService {
     return toSlot(data)
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, artistSlug: string): Promise<void> {
     const { error } = await this.db
       .from('bookings')
       .delete()
       .eq('id', id)
+      .eq('artist_slug', artistSlug)
 
     if (error) throw new Error(error.message)
   }
 
-  async markBooked(id: string): Promise<void> {
+  async markBooked(id: string, artistSlug: string): Promise<void> {
     const { error } = await this.db
       .from('bookings')
       .update({ status: 'BOOKED' })
       .eq('id', id)
+      .eq('artist_slug', artistSlug)
+
+    if (error) throw new Error(error.message)
+  }
+
+  /** Take a whole day off the public calendar once someone is booked into it. */
+  async closeDate(artistSlug: string, date: string): Promise<void> {
+    const nextDay = new Date(new Date(`${date}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000)
+    const { error } = await this.db
+      .from('bookings')
+      .update({ status: 'BOOKED' })
+      .eq('artist_slug', artistSlug)
+      .eq('status', 'AVAILABLE')
+      .gte('starts_at', `${date}T00:00:00Z`)
+      .lt('starts_at', nextDay.toISOString())
 
     if (error) throw new Error(error.message)
   }

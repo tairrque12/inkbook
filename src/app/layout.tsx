@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import { Big_Shoulders, Bricolage_Grotesque } from "next/font/google";
+import { SiteAnalytics } from "./SiteAnalytics";
 import { PostHogAnalytics } from "./PostHogAnalytics";
 import "./globals.css";
 
-const playfair = Playfair_Display({
+const display = Big_Shoulders({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-playfair",
-  style: ["normal", "italic"],
+  variable: "--font-display",
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const body = Bricolage_Grotesque({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-jakarta",
+  variable: "--font-body",
 });
 
 export const metadata: Metadata = {
@@ -29,11 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${playfair.variable} ${jakarta.variable}`}>
-      <body className="bg-canvas text-bone font-sans antialiased">
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
+      <body className="bg-paper text-ink font-sans antialiased">
         {children}
         <PostHogAnalytics />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

@@ -51,7 +51,7 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Email
         </label>
         <input
@@ -65,7 +65,7 @@ export function LoginForm() {
       </div>
 
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Password
         </label>
         <input
@@ -78,19 +78,19 @@ export function LoginForm() {
         />
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <p className="text-alarm text-sm">{error}</p>}
 
       <button
         type="submit"
         disabled={loading}
-        className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed mt-2"
+        className="btn btn-primary mt-2"
       >
         {loading ? "Signing in…" : "Sign in"}
       </button>
 
-      <p className="text-muted text-xs text-center">
+      <p className="text-graphite text-xs text-center">
         Don&apos;t have an account?{" "}
-        <Link href="/signup" className="text-cream hover:opacity-70 transition-opacity">
+        <Link href="/signup" className="text-ink hover:opacity-70 transition-opacity">
           Create one free
         </Link>
       </p>

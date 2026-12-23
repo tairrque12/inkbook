@@ -1,4 +1,4 @@
-/** Shared inline SVG icons (currentColor) for Obsidian Gallery UI. */
+/** Shared inline SVG icons (currentColor). */
 
 export function ArrowIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (

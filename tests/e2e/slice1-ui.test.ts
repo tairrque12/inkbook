@@ -32,10 +32,7 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
   test("homepage shows Option C two-sided hero copy", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Book real tattoo artists/i
-    );
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Artists, get booked/i
+      /^inked$/i
     );
     await expect(page.locator("body")).not.toContainText("Live in 3 clicks");
     await expect(page.locator("body")).not.toContainText("Live in 6 quick steps");

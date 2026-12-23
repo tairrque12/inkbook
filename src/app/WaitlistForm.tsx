@@ -16,10 +16,10 @@ export function WaitlistForm() {
   if (submitted) {
     return (
       <div className="flex flex-col items-center gap-3 py-4">
-        <span className="text-gold text-3xl leading-none">✓</span>
-        <p className="text-cream text-xl font-light">You&apos;re on the list.</p>
-        <p className="text-muted text-sm">
-          We&apos;ll reach out to <span className="text-cream">{email}</span> when your spot opens up.
+        <span className="text-stencil text-3xl leading-none">✓</span>
+        <p className="text-ink text-xl">You&apos;re on the list.</p>
+        <p className="text-graphite text-sm">
+          We&apos;ll reach out to <span className="text-ink">{email}</span> when your spot opens up.
         </p>
       </div>
     );
@@ -28,7 +28,7 @@ export function WaitlistForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left">
       <div>
-        <label className="text-[10px] tracking-widest uppercase text-muted mb-2 block">
+        <label className="text-xs text-graphite mb-2 block">
           Email
         </label>
         <input
@@ -40,7 +40,7 @@ export function WaitlistForm() {
         />
       </div>
       <div>
-        <label className="text-[10px] tracking-widest uppercase text-muted mb-2 block">
+        <label className="text-xs text-graphite mb-2 block">
           Instagram handle
         </label>
         <input
@@ -52,7 +52,7 @@ export function WaitlistForm() {
       </div>
       <button
         type="submit"
-        className="h-12 px-8 bg-cream text-black text-[11px] tracking-widest uppercase hover:bg-cream/90 transition-colors font-semibold"
+        className="h-12 px-8 bg-ink text-white text-xs hover:bg-ink/90 transition-colors font-semibold"
       >
         Request early access
       </button>

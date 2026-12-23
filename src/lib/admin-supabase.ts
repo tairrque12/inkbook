@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { verifySessionToken, cookieName, hashPassword } from './admin-auth'
+import { SESSION_COOKIE } from './session-auth'
 
 export function getAdminSupabase() {
   const url = process.env.SUPABASE_URL
@@ -38,6 +39,9 @@ export async function requireAuth(req: Request, slug: string): Promise<boolean> 
       return [k, v.join('=')]
     })
   )
-  const token = cookies[cookieName(slug)] ?? ''
-  return verifySessionToken(token, slug)
+  // Two ways in, same artist: the /admin password or an artist account.
+  for (const name of [cookieName(slug), `${SESSION_COOKIE}-${slug}`]) {
+    if (cookies[name] && (await verifySessionToken(cookies[name], slug))) return true
+  }
+  return false
 }

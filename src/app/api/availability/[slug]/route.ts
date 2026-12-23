@@ -18,12 +18,29 @@ export const GET = withApiMetrics(
   ) => {
     const { slug } = await params
 
-    if (!getArtist(slug)) {
-      return Response.json({ error: 'Artist not found' }, { status: 404 })
-    }
+    const builtIn = getArtist(slug)
 
     try {
       const db = getSupabase()
+      if (!builtIn) {
+        // Self-serve artists keep their open dates on their profile row.
+        const { data } = await db
+          .from('artists')
+          .select('available_dates')
+          .eq('slug', slug)
+          .maybeSingle()
+        if (!data) return Response.json({ error: 'Artist not found' }, { status: 404 })
+        const dates: string[] = data.available_dates ?? []
+        return Response.json({
+          live: true,
+          slots: dates.map((date) => ({
+            id: date,
+            startsAt: `${date}T10:00:00.000Z`,
+            endsAt: `${date}T18:00:00.000Z`,
+            slotType: 'full_day',
+          })),
+        })
+      }
       const service = new SlotService(db as never)
       const slots = await service.listAvailable(slug)
       // live: true = bookings/slot source succeeded (may be empty — do not mask with mock).

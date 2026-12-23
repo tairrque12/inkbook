@@ -54,6 +54,8 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     // Deterministic live slots (same dates Miguel's admin would publish) so the
     // calendar proves the /api/availability path — including SYNCED LIVE badge.
     // Empty live:true never-masks-mock is covered by unit/API tests.
+    // The fixtures use fixed dates, so the browser clock is fixed too.
+    await page.clock.setFixedTime(new Date("2026-12-19T12:00:00"));
     await page.route("**/api/availability/miguel", async (route) => {
       await route.fulfill({
         status: 200,

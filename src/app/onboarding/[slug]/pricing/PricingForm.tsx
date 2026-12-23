@@ -58,14 +58,14 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
   return (
     <div className="flex flex-col gap-6">
       {tiers.map((tier, i) => (
-        <div key={i} className="border border-border p-5 flex flex-col gap-4 relative">
+        <div key={i} className="border border-line p-5 flex flex-col gap-4 relative">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-gold text-[10px] tracking-widest uppercase">Tier {i + 1}</p>
+            <p className="text-stencil text-xs ">Tier {i + 1}</p>
             {tiers.length > 1 && (
               <button
                 type="button"
                 onClick={() => removeTier(i)}
-                className="text-muted text-xs hover:text-red-400 transition-colors"
+                className="text-graphite text-xs hover:text-alarm transition-colors"
               >
                 Remove
               </button>
@@ -74,7 +74,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Tier name *
               </label>
               <input
@@ -85,7 +85,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
               />
             </div>
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Price *
               </label>
               <input
@@ -99,7 +99,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Deposit
               </label>
               <input
@@ -110,7 +110,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
               />
             </div>
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Time
               </label>
               <input
@@ -123,7 +123,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+            <label className="field-label">
               Description
             </label>
             <input
@@ -140,7 +140,7 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
         <button
           type="button"
           onClick={addTier}
-          className="flex items-center gap-2 text-muted text-xs hover:text-cream transition-colors py-1"
+          className="flex items-center gap-2 text-graphite text-xs hover:text-ink transition-colors py-1"
         >
           <span className="text-base leading-none">+</span> Add another tier
         </button>
@@ -150,14 +150,14 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
         <button
           type="button"
           onClick={handleContinue}
-          className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors"
+          className="btn btn-primary"
         >
           Continue →
         </button>
         <button
           type="button"
           onClick={handleSkip}
-          className="h-10 text-muted text-xs tracking-wider uppercase hover:text-cream transition-colors"
+          className="h-10 text-graphite text-xs hover:text-ink transition-colors"
         >
           Skip for now
         </button>

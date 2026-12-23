@@ -18,6 +18,10 @@ import { buildRollingMonths, formatOpenDateChip } from "@/lib/live-availability"
 import { localDateKey } from "./UpcomingDates";
 import { captureBookingRequestSubmitted } from "@/lib/posthog";
 import { MultiMonthCalendar } from "./MultiMonthCalendar";
+import { recommendTier, zoneLabel, zonePlacement, type TattooBrief } from "@/lib/brief";
+import { BodyMap, type BodySpot } from "../BodyMap";
+import { SizeRuler } from "../SizeRuler";
+import { TryItOn } from "../TryItOn";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
@@ -53,6 +57,8 @@ export interface BookingDrawerProps {
   initialTier?: PricingTier | null;
   initialDate?: string | null;
   initialFlexible?: boolean;
+  /** Reference already made elsewhere, e.g. a "Try it on" preview. */
+  initialImage?: File | null;
   selectedDate: string | null;
   onSelectDate: (date: string | null) => void;
   restoreFocusRef?: RefObject<HTMLElement | null>;
@@ -83,6 +89,12 @@ function formatTierMeta(tier: PricingTier): string {
     : "";
   if (shortHours && depShort) return `${shortHours} · ${depShort}`;
   return shortHours || depShort;
+}
+
+function chipClass(on: boolean): string {
+  return `inline-flex min-h-11 items-center rounded-md border px-3.5 text-sm font-semibold transition-colors ${
+    on ? "border-stencil bg-stencil text-white" : "border-ink/25 bg-sheet text-ink hover:border-stencil"
+  }`;
 }
 
 function shortPrice(price: string): string {
@@ -129,6 +141,7 @@ export function BookingDrawer({
   initialTier = null,
   initialDate = null,
   initialFlexible = false,
+  initialImage = null,
   selectedDate,
   onSelectDate,
   restoreFocusRef,
@@ -143,6 +156,14 @@ export function BookingDrawer({
   const [placement, setPlacement] = useState<string | null>(initialPlacement);
   const [selectedTier, setSelectedTier] = useState<PricingTier | null>(initialTier);
   const [flexible, setFlexible] = useState(initialFlexible);
+  const [spot, setSpot] = useState<BodySpot | null>(null);
+  const [sizeInches, setSizeInches] = useState<number | null>(null);
+  const [tierPicked, setTierPicked] = useState(false);
+  const [palette, setPalette] = useState<TattooBrief["palette"]>();
+  const [coverUp, setCoverUp] = useState(false);
+  const [firstTattoo, setFirstTattoo] = useState(false);
+  const [tryingOn, setTryingOn] = useState(false);
+  const [roomPath, setRoomPath] = useState<string | null>(null);
   const [idea, setIdea] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -190,7 +211,7 @@ export function BookingDrawer({
     setStep(initialStep);
     setPlacement(
       initialPlacement ??
-        (pinnedReference ? pieceDisplayPlacement(pinnedReference.placement) : null)
+        PLACEMENTS.find((p) => p === pieceDisplayPlacement(pinnedReference?.placement)) ?? null
     );
     setSelectedTier(initialTier);
     setFlexible(initialFlexible);
@@ -199,15 +220,23 @@ export function BookingDrawer({
     setSubmitError(null);
     setFieldErrors({});
     setSentRecap(null);
+    setSpot(null);
+    setSizeInches(null);
+    setTierPicked(initialTier !== null);
+    setPalette(undefined);
+    setCoverUp(false);
+    setFirstTattoo(false);
+    setTryingOn(false);
+    setRoomPath(null);
     setIdea("");
     setName("");
     setEmail("");
     setPhone("");
     setImageError(null);
-    setImages([]);
+    setImages(initialImage ? [initialImage] : []);
     setImagePreviews((prev) => {
       prev.forEach((u) => URL.revokeObjectURL(u));
-      return [];
+      return initialImage ? [URL.createObjectURL(initialImage)] : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open-edge sync only
   }, [open]);
@@ -232,6 +261,7 @@ export function BookingDrawer({
     }
 
     function onKey(e: KeyboardEvent) {
+      if (tryingOn) return; // the native dialog handles its own keys
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -254,7 +284,7 @@ export function BookingDrawer({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, step]);
+  }, [open, onClose, step, tryingOn]);
 
   const pinnedTitle = pinnedReference ? pieceDisplayTitle(pinnedReference) : null;
   const todayKey = localDateKey(now);
@@ -273,8 +303,23 @@ export function BookingDrawer({
   const canContinueStep1 = Boolean(placement && (tiers.length === 0 || selectedTier));
   const canContinueStep2 = flexible || Boolean(selectedDate);
 
-  async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
+  function pickSpot(next: BodySpot) {
+    setSpot(next);
+    setPlacement(zonePlacement(next.zone));
+  }
+
+  function pickPlacement(next: string) {
+    setPlacement(next);
+    if (spot && zonePlacement(spot.zone) !== next) setSpot(null);
+  }
+
+  function pickSize(inches: number) {
+    setSizeInches(inches);
+    // Follow the size until they choose a session themselves.
+    if (!tierPicked) setSelectedTier(recommendTier(inches, tiers, placement));
+  }
+
+  function addImages(files: File[]) {
     const combined = [...images, ...files].slice(0, MAX_IMAGES);
     const error = validateImageFiles(
       combined.map((f) => ({ name: f.name, type: f.type, size: f.size }))
@@ -288,6 +333,7 @@ export function BookingDrawer({
     setImages(combined);
     const newPreviews = files.map((f) => URL.createObjectURL(f));
     setImagePreviews((prev) => [...prev, ...newPreviews].slice(0, MAX_IMAGES));
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function removeImage(index: number) {
@@ -369,13 +415,22 @@ export function BookingDrawer({
               }
             : undefined,
           referenceUrls,
+          brief: {
+            ...(spot ?? {}),
+            ...(sizeInches ? { sizeInches } : {}),
+            ...(palette ? { palette } : {}),
+            ...(coverUp ? { coverUp } : {}),
+            ...(firstTattoo ? { firstTattoo } : {}),
+          },
         }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(data?.error || "Failed to send request");
       }
+      const result = (await res.json().catch(() => null)) as { roomPath?: string } | null;
       if (session !== submitSession.current) return;
+      setRoomPath(result?.roomPath ?? null);
       // Zero-PII conversion event — artist slug only (no client email/name/phone/notes).
       captureBookingRequestSubmitted({ slug: artistSlug });
       setSentRecap({
@@ -385,7 +440,7 @@ export function BookingDrawer({
           : selectedDate
             ? formatNextOpenDate(selectedDate)
             : "Date to be confirmed",
-        placement: placement || "Placement to confirm",
+        placement: spot ? zoneLabel(spot.zone, spot.view) : placement || "Placement to confirm",
         tierLabel: selectedTier?.label || "Quote after review",
         estimate: estimatePrice || "Quote after review",
         email: email.trim(),
@@ -410,10 +465,10 @@ export function BookingDrawer({
 
   const stepMeta =
     step === 1
-      ? { kicker: "Step 1 of 3 · Your Piece", title: "Scope & Estimate" }
+      ? { kicker: "Step 1 of 3", title: "Scope & Estimate" }
       : step === 2
-        ? { kicker: "Step 2 of 3 · Live Calendar", title: "Pick Your Date" }
-        : { kicker: "Step 3 of 3 · Finalize Request", title: "Idea, Refs & Details" };
+        ? { kicker: "Step 2 of 3", title: "Pick Your Date" }
+        : { kicker: "Step 3 of 3", title: "Idea, Refs & Details" };
 
   const summaryLeft = [
     selectedTier?.label,
@@ -450,7 +505,7 @@ export function BookingDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/60 p-0 sm:items-center sm:p-6"
       role="presentation"
       data-testid="booking-drawer-backdrop"
       onClick={(e) => {
@@ -463,11 +518,15 @@ export function BookingDrawer({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="booking-drawer"
-        className="flex h-[min(100dvh,900px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[22px] border border-bone/15 bg-canvas sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl"
+        className="flex h-[min(100dvh,900px)] w-full max-w-[560px] flex-col overflow-hidden rounded-t-md bg-paper sm:h-auto sm:max-h-[92dvh] sm:rounded-md"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 border-b border-bone/10 px-4 pb-2.5 pt-3">
-          <nav aria-label="Booking steps" className="mb-3 grid grid-cols-3 gap-1.5">
+        <div className="shrink-0 border-b border-ink/10 px-4 pb-2.5 pt-3">
+          <nav
+            aria-label="Booking steps"
+            hidden={submitState === "success"}
+            className={submitState === "success" ? "hidden" : "mb-3 grid grid-cols-3 gap-1.5"}
+          >
             {stepper.map(({ n, label }) => {
               const completed = n < step;
               const current = n === step;
@@ -490,12 +549,12 @@ export function BookingDrawer({
                 >
                   <span
                     className={`h-[3.5px] rounded-full ${
-                      n <= step ? "bg-[#D4AF6A]" : "bg-[#2C2B2E]"
+                      n <= step ? "bg-stencil" : "bg-line"
                     }`}
                   />
                   <span
-                    className={`text-[11px] font-semibold ${
-                      current || completed ? "text-champagne" : "text-stone"
+                    className={`text-xs font-semibold ${
+                      current || completed ? "text-stencil" : "text-graphite"
                     }`}
                   >
                     {completed ? "✓ " : `${n}. `}
@@ -506,24 +565,24 @@ export function BookingDrawer({
             })}
           </nav>
           <div className="flex items-center justify-between gap-2.5">
-            {step > 1 ? (
+            {step > 1 && submitState !== "success" ? (
               <button
                 type="button"
                 aria-label={`Back to step ${step - 1}`}
                 onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#756F66] bg-[#1B1B1F] text-bone"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink/25 bg-sheet text-ink"
               >
                 <IconBack />
               </button>
             ) : (
-              <span className="w-11 shrink-0" aria-hidden />
+              null
             )}
-            <div className="min-w-0 flex-1 text-center sm:text-left">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-champagne">
-                {stepMeta.kicker}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-stencil">
+                {submitState === "success" ? null : stepMeta.kicker}
               </p>
-              <h2 id={titleId} className="font-serif text-[22px] font-medium leading-tight text-bone">
-                {stepMeta.title}
+              <h2 id={titleId} className="font-display text-[36px] font-semibold leading-[0.92] text-ink">
+                {submitState === "success" ? "Request sent" : stepMeta.title}
               </h2>
             </div>
             <button
@@ -531,7 +590,7 @@ export function BookingDrawer({
               type="button"
               aria-label="Close booking drawer"
               onClick={onClose}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#756F66] bg-[#1B1B1F] text-bone"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink/25 bg-sheet text-ink"
             >
               <IconClose />
             </button>
@@ -540,53 +599,62 @@ export function BookingDrawer({
 
         {submitState === "success" ? (
           <div
-            className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-6 py-6 text-center"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-6"
             data-testid="booking-confirmation"
           >
-            <p className="font-serif text-2xl text-bone">Request sent</p>
-            <p className="text-sm text-stone">
-              {artistName} will review your brief and confirm fit &amp; date. No payment today.
+            <p className="text-base text-ink">
+              {artistName} will come back with a price and a date. No payment today.
             </p>
             {sentRecap && (
-              <dl className="mt-1 w-full rounded-xl border border-bone/10 bg-elevated px-4 py-3 text-left text-sm">
+              <dl className="mt-1 w-full rounded-md border border-ink/10 bg-sheet px-4 py-3 text-left text-sm">
                 <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-stone">Artist</dt>
-                  <dd className="font-semibold text-bone">{sentRecap.artistName}</dd>
+                  <dt className="text-graphite">Artist</dt>
+                  <dd className="font-semibold text-ink">{sentRecap.artistName}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-stone">Date</dt>
-                  <dd className="font-semibold text-bone">{sentRecap.dateLabel}</dd>
+                  <dt className="text-graphite">Date</dt>
+                  <dd className="font-semibold text-ink">{sentRecap.dateLabel}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-stone">Placement</dt>
-                  <dd className="font-semibold text-bone">{sentRecap.placement}</dd>
+                  <dt className="text-graphite">Placement</dt>
+                  <dd className="font-semibold text-ink">{sentRecap.placement}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-stone">Session</dt>
-                  <dd className="font-semibold text-bone">
+                  <dt className="text-graphite">Session</dt>
+                  <dd className="font-semibold text-ink">
                     {sentRecap.tierLabel} · {sentRecap.estimate}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-stone">Email</dt>
-                  <dd className="truncate font-semibold text-bone">{sentRecap.email}</dd>
+                  <dt className="text-graphite">Email</dt>
+                  <dd className="truncate font-semibold text-ink">{sentRecap.email}</dd>
                 </div>
               </dl>
             )}
-            <div className="w-full rounded-xl border border-champagne/35 bg-elevated px-3 py-2.5 text-left">
-              <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.09em] text-champagne">
+            <div className="w-full rounded-md border border-line bg-sheet px-3 py-2.5 text-left">
+              <p className="mb-1.5 text-xs font-bold text-stencil">
                 What happens next
               </p>
-              <ol className="flex flex-col gap-1.5 text-[11.5px] text-stone">
-                <li>1. {artistName} reviews your brief and confirms fit &amp; date.</li>
-                <li>2. A Stripe deposit link is sent only after approval.</li>
-                <li>3. Your date is locked and a prep guide goes to your inbox.</li>
+              <ol className="flex flex-col gap-1.5 text-[13px] text-graphite">
+                <li>1. {artistName} reads your brief and sends back a price and a date.</li>
+                <li>2. You accept it on your request page. The deposit comes after that.</li>
+                <li>3. Deposit in, date locked, prep notes on the same page.</li>
               </ol>
             </div>
+            {roomPath && (
+              <a href={roomPath} className="btn btn-primary mt-2 w-full">
+                Open your request page
+              </a>
+            )}
+            {roomPath && (
+              <p className="text-sm text-graphite">
+                Save that page. It&apos;s where the offer, messages and booking all live.
+              </p>
+            )}
             <button
               type="button"
               onClick={onClose}
-              className="mt-2 inline-flex min-h-12 items-center justify-center rounded-full bg-champagne px-6 text-sm font-bold text-canvas"
+              className={`btn w-full ${roomPath ? "btn-line" : "btn-primary mt-2"}`}
             >
               Done
             </button>
@@ -599,9 +667,9 @@ export function BookingDrawer({
                   {dateChoiceLabel && (
                     <div
                       data-testid="date-confirmation-pill"
-                      className="flex items-center justify-between gap-2 rounded-[14px] border border-champagne/40 bg-elevated px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded-md border border-stencil/30 bg-sheet px-3 py-2"
                     >
-                      <p className="min-w-0 truncate text-[13px] font-semibold text-bone">
+                      <p className="min-w-0 truncate text-sm font-semibold text-ink">
                         {flexible
                           ? "Flexible dates"
                           : `Date selected: ${dateChoiceLabel}`}
@@ -610,7 +678,7 @@ export function BookingDrawer({
                         type="button"
                         aria-label="Change date"
                         onClick={() => setStep(2)}
-                        className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-champagne"
+                        className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-stencil"
                       >
                         Change
                       </button>
@@ -619,9 +687,9 @@ export function BookingDrawer({
                   {pinnedReference && (
                     <div
                       data-testid="pinned-reference-pill"
-                      className="flex items-center gap-2.5 rounded-[14px] border border-champagne/40 bg-elevated p-2 pl-2"
+                      className="flex items-center gap-2.5 rounded-md border border-stencil/30 bg-sheet p-2 pl-2"
                     >
-                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[9px] bg-[#101012]">
+                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-sheet">
                         {pinnedSrc ? (
                           <Image
                             src={pinnedSrc}
@@ -633,10 +701,10 @@ export function BookingDrawer({
                         ) : null}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-champagne">
+                        <p className="text-xs font-bold text-stencil">
                           Inspired by
                         </p>
-                        <p className="truncate text-[13px] font-semibold text-bone">
+                        <p className="truncate text-sm font-semibold text-ink">
                           {pinnedTitle || "Portfolio piece"}
                         </p>
                       </div>
@@ -646,7 +714,7 @@ export function BookingDrawer({
                           onClearPinned?.();
                           onChangePinned?.();
                         }}
-                        className="inline-flex min-h-11 min-w-14 items-center justify-center px-2.5 text-xs font-semibold text-stone"
+                        className="inline-flex min-h-11 min-w-14 items-center justify-center px-2.5 text-xs font-semibold text-graphite"
                       >
                         Change
                       </button>
@@ -655,10 +723,10 @@ export function BookingDrawer({
 
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-bold text-bone">Where on your body?</p>
-                      <span className="text-[11.5px] font-medium text-stone">Select one</span>
+                      <h3 className="text-base font-semibold text-ink">Where on your body?</h3>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <BodyMap value={spot} onChange={pickSpot} />
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {PLACEMENTS.map((p) => {
                         const on = placement === p;
                         return (
@@ -666,12 +734,8 @@ export function BookingDrawer({
                             key={p}
                             type="button"
                             aria-pressed={on}
-                            onClick={() => setPlacement(p)}
-                            className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-[13px] font-semibold ${
-                              on
-                                ? "border-champagne bg-[rgba(212,175,106,0.14)] text-champagne"
-                                : "border-[#756F66] bg-[#1B1B1F] text-bone"
-                            }`}
+                            onClick={() => pickPlacement(p)}
+                            className={chipClass(on)}
                           >
                             {p}
                           </button>
@@ -681,14 +745,19 @@ export function BookingDrawer({
                   </div>
 
                   <div>
+                    <h3 className="mb-2 text-base font-semibold text-ink">How big?</h3>
+                    <SizeRuler value={sizeInches} onChange={pickSize} />
+                  </div>
+
+                  <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-bold text-bone">Session &amp; Size</p>
-                      <span className="text-[11.5px] font-medium text-stone">
+                      <h3 className="text-base font-semibold text-ink">Session</h3>
+                      <span className="text-[13px] font-medium text-graphite">
                         {tiers.length ? `${artistName}'s tiers` : "Quote after review"}
                       </span>
                     </div>
                     {tiers.length === 0 ? (
-                      <p role="status" className="rounded-xl border border-bone/10 bg-elevated px-4 py-3 text-sm text-stone">
+                      <p role="status" className="rounded-md border border-ink/10 bg-sheet px-4 py-3 text-sm text-graphite">
                         Pricing hasn&apos;t been published yet. {artistName} will confirm your quote
                         after reviewing your idea.
                       </p>
@@ -701,39 +770,70 @@ export function BookingDrawer({
                               key={tier.label}
                               type="button"
                               aria-pressed={on}
-                              onClick={() => setSelectedTier(tier)}
-                              className={`relative flex min-h-[92px] flex-col justify-between rounded-[13px] border px-3 py-2.5 text-left ${
+                              onClick={() => {
+                                setSelectedTier(tier);
+                                setTierPicked(true);
+                              }}
+                              className={`relative flex min-h-[92px] flex-col justify-between rounded-md border px-3 py-2.5 text-left ${
                                 on
-                                  ? "border-[1.5px] border-champagne bg-[rgba(212,175,106,0.11)]"
-                                  : "border-[#756F66] bg-elevated"
+                                  ? "border-[1.5px] border-stencil bg-sun"
+                                  : "border-ink/25 bg-sheet"
                               }`}
                             >
                               {on && (
                                 <span
-                                  className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-champagne"
+                                  className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-md bg-stencil"
                                   aria-hidden
                                 >
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" strokeWidth="3">
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3">
                                     <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
                                   </svg>
                                 </span>
                               )}
                               <div>
-                                <p className="text-sm font-bold text-bone">{tier.label}</p>
-                                <p className="mt-0.5 text-[13.5px] font-bold text-champagne">
+                                <p className="text-sm font-bold text-ink">{tier.label}</p>
+                                <p className="mt-0.5 text-[13.5px] font-bold text-stencil">
                                   {formatTierPrice(tier)}
                                 </p>
                               </div>
-                              <p className="mt-1 text-[11px] text-stone">{formatTierMeta(tier)}</p>
+                              <p className="mt-1 text-xs text-graphite">{formatTierMeta(tier)}</p>
                             </button>
                           );
                         })}
                       </div>
                     )}
-                    <p className="mt-2.5 text-xs leading-relaxed text-stone">
+                    {sizeInches && !tierPicked && selectedTier && (
+                      <p className="mt-2 text-sm font-semibold text-stencil">
+                        {selectedTier.label} is the usual fit for {sizeInches} in.
+                      </p>
+                    )}
+                    <p className="mt-2 text-sm leading-relaxed text-graphite">
                       Not sure which session fits? Pick your best guess — {artistName} confirms exact
                       timing &amp; quote after reviewing your idea.
                     </p>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 text-base font-semibold text-ink">Anything {artistName} should know?</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {(["black-grey", "color"] as const).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          aria-pressed={palette === p}
+                          onClick={() => setPalette(palette === p ? undefined : p)}
+                          className={chipClass(palette === p)}
+                        >
+                          {p === "color" ? "Color" : "Black & grey"}
+                        </button>
+                      ))}
+                      <button type="button" aria-pressed={coverUp} onClick={() => setCoverUp((v) => !v)} className={chipClass(coverUp)}>
+                        It&apos;s a cover-up
+                      </button>
+                      <button type="button" aria-pressed={firstTattoo} onClick={() => setFirstTattoo((v) => !v)} className={chipClass(firstTattoo)}>
+                        My first tattoo
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -759,7 +859,7 @@ export function BookingDrawer({
 
                   {nextMonthWithOpen && nextMonthWithOpen.openDates.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2" data-testid="next-month-quick-jumps">
-                      <span className="text-[11.5px] font-semibold text-stone whitespace-nowrap">
+                      <span className="text-[13px] font-semibold text-graphite whitespace-nowrap">
                         {nextMonthWithOpen.label} open:
                       </span>
                       {nextMonthWithOpen.openDates.map((d) => (
@@ -770,7 +870,7 @@ export function BookingDrawer({
                             setFlexible(false);
                             onSelectDate(d);
                           }}
-                          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border border-champagne bg-[#1B1B1F] px-2.5 text-xs font-semibold text-bone"
+                          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-stencil bg-sheet px-2.5 text-xs font-semibold text-ink"
                         >
                           {formatOpenDateChip(d)}
                         </button>
@@ -778,10 +878,10 @@ export function BookingDrawer({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-bone/10 bg-elevated px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-ink/10 bg-sheet px-3 py-2.5">
                     <div>
-                      <p className="text-[13px] font-semibold text-bone">I&apos;m flexible on dates</p>
-                      <p className="text-[11px] text-stone">
+                      <p className="text-sm font-semibold text-ink">I&apos;m flexible on dates</p>
+                      <p className="text-xs text-graphite">
                         Let {artistName} suggest nearby openings
                       </p>
                     </div>
@@ -796,18 +896,18 @@ export function BookingDrawer({
                       <span
                         className={`flex h-[26px] w-[46px] items-center rounded-full border p-0.5 transition-colors ${
                           flexible
-                            ? "justify-end border-champagne bg-champagne"
-                            : "justify-start border-[#756F66] bg-[#2C2B30]"
+                            ? "justify-end border-stencil bg-stencil"
+                            : "justify-start border-ink/25 bg-line"
                         }`}
                       >
                         <span
-                          className={`h-5 w-5 rounded-full ${flexible ? "bg-canvas" : "bg-bone"}`}
+                          className={`h-5 w-5 rounded-full ${flexible ? "bg-paper" : "bg-ink"}`}
                         />
                       </span>
                     </button>
                   </div>
 
-                  <p className="text-center text-[11.5px] leading-relaxed text-stone">
+                  <p className="text-center text-[13px] leading-relaxed text-graphite">
                     Requesting a date doesn&apos;t lock it yet — {artistName} confirms first.
                   </p>
                 </div>
@@ -821,16 +921,16 @@ export function BookingDrawer({
                   className="flex flex-col gap-4"
                   data-testid="booking-step-3"
                 >
-                  <div className="flex items-center justify-between gap-2 rounded-full border border-champagne/40 bg-elevated px-3.5 py-2.5 text-[12.5px] font-semibold text-bone">
+                  <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-sheet px-3.5 py-1 text-sm font-semibold text-ink">
                     <span className="min-w-0 truncate">{summaryLeft || "Your request"}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {estimatePrice && (
-                        <span className="text-champagne">{shortPrice(estimatePrice)}</span>
+                        <span className="text-stencil">{shortPrice(estimatePrice)}</span>
                       )}
                       <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-champagne"
+                        className="inline-flex min-h-11 items-center text-xs font-semibold text-stencil"
                       >
                         Edit
                       </button>
@@ -838,8 +938,8 @@ export function BookingDrawer({
                   </div>
 
                   <div>
-                    <label htmlFor="drawer-idea" className="mb-1.5 block text-[13px] font-semibold text-bone">
-                      Your Tattoo Idea <span className="text-champagne">*</span>
+                    <label htmlFor="drawer-idea" className="mb-1.5 block text-sm font-semibold text-ink">
+                      Your Tattoo Idea <span className="text-stencil">*</span>
                     </label>
                     <textarea
                       id="drawer-idea"
@@ -852,25 +952,25 @@ export function BookingDrawer({
                         if (fieldErrors.idea) setFieldErrors((prev) => ({ ...prev, idea: undefined }));
                       }}
                       placeholder={`Tell ${artistName} what you have in mind, style details, or if it's a cover-up...`}
-                      className="w-full resize-none rounded-xl border border-[#756F66] bg-[#1B1B1F] px-3 py-3 text-sm text-bone placeholder:text-stone focus:border-champagne focus:outline-none"
+                      className="resize-none"
                     />
                     {fieldErrors.idea && (
-                      <p className="mt-1.5 text-xs text-red-400" role="alert">
+                      <p className="mt-1.5 text-xs text-alarm" role="alert">
                         {fieldErrors.idea}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <p className="mb-1.5 text-[13px] font-semibold text-bone">
+                    <p className="mb-1.5 text-sm font-semibold text-ink">
                       Reference Images{" "}
-                      <span className="font-medium text-stone">
+                      <span className="font-medium text-graphite">
                         ({pinnedReference ? "1 pinned · " : ""}up to 3, 10MB each)
                       </span>
                     </p>
                     <div className="flex gap-2.5">
                       {pinnedReference && (
-                        <div className="relative h-[88px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-champagne/40">
+                        <div className="relative h-[88px] w-[72px] shrink-0 overflow-hidden rounded-md border border-stencil/40">
                           {pinnedSrc ? (
                             <Image
                               src={pinnedSrc}
@@ -880,7 +980,7 @@ export function BookingDrawer({
                               className="object-cover"
                             />
                           ) : null}
-                          <span className="absolute inset-x-0 bottom-0 bg-champagne/95 py-0.5 text-center text-[10px] font-bold text-canvas">
+                          <span className="absolute inset-x-0 bottom-0 bg-stencil/95 py-0.5 text-center text-xs font-bold text-white">
                             Pinned
                           </span>
                         </div>
@@ -892,7 +992,7 @@ export function BookingDrawer({
                               const previewSrc = safeImageSrc(src);
                               if (!previewSrc || !previewSrc.startsWith("blob:")) return null;
                               return (
-                              <div key={previewSrc} className="relative h-16 w-16 overflow-hidden rounded-lg border border-bone/15">
+                              <div key={previewSrc} className="relative h-16 w-16 overflow-hidden rounded-md border border-ink/15">
                                 <Image
                                   src={previewSrc}
                                   alt={`Upload ${i + 1}`}
@@ -905,7 +1005,7 @@ export function BookingDrawer({
                                   type="button"
                                   aria-label={`Remove image ${i + 1}`}
                                   onClick={() => removeImage(i)}
-                                  className="absolute right-0.5 top-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-canvas/90 text-xs text-bone"
+                                  className="absolute right-0.5 top-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-paper/90 text-xs text-ink"
                                 >
                                   ×
                                 </button>
@@ -915,18 +1015,18 @@ export function BookingDrawer({
                           </div>
                         )}
                         {images.length < MAX_IMAGES && (
-                          <label className="flex min-h-[72px] cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-[#756F66] bg-[#1B1B1F] px-3 py-2">
-                            <span className="text-champagne" aria-hidden>
+                          <label className="flex min-h-[72px] cursor-pointer items-center gap-2.5 rounded-md border border-dashed border-ink/25 bg-sheet px-3 py-2">
+                            <span className="text-stencil" aria-hidden>
                               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <line x1="12" y1="5" x2="12" y2="19" strokeLinecap="round" />
                                 <line x1="5" y1="12" x2="19" y2="12" strokeLinecap="round" />
                               </svg>
                             </span>
                             <span>
-                              <span className="block text-[12.5px] font-semibold text-bone">
+                              <span className="block text-sm font-semibold text-ink">
                                 Add up to {MAX_IMAGES} photos
                               </span>
-                              <span className="block text-[10.5px] text-stone">
+                              <span className="block text-xs text-graphite">
                                 JPEG, PNG, or WebP · 10MB max
                               </span>
                             </span>
@@ -936,19 +1036,24 @@ export function BookingDrawer({
                               accept="image/jpeg,image/png,image/webp"
                               multiple
                               className="sr-only"
-                              onChange={handleImageChange}
+                              onChange={(e) => addImages(Array.from(e.target.files ?? []))}
                             />
                           </label>
                         )}
-                        {imageError && <p className="text-xs text-red-400">{imageError}</p>}
+                        {images.length < MAX_IMAGES && (
+                          <button type="button" onClick={() => setTryingOn(true)} className="btn btn-line w-full">
+                            Try it on your own photo
+                          </button>
+                        )}
+                        {imageError && <p className="text-xs text-alarm">{imageError}</p>}
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <p className="mb-1.5 text-[13px] font-semibold text-bone">
+                    <p className="mb-1.5 text-sm font-semibold text-ink">
                       Contact Details{" "}
-                      <span className="font-medium text-stone">(No account required)</span>
+                      <span className="font-medium text-graphite">(No account required)</span>
                     </p>
                     <div className="flex flex-col gap-2">
                       <input
@@ -962,10 +1067,10 @@ export function BookingDrawer({
                           setName(e.target.value);
                           if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
                         }}
-                        className="min-h-11 w-full rounded-xl border border-[#756F66] bg-[#1B1B1F] px-3 text-sm text-bone placeholder:text-stone focus:border-champagne focus:outline-none"
+                        className="min-h-12"
                       />
                       {fieldErrors.name && (
-                        <p className="text-xs text-red-400" role="alert">
+                        <p className="text-xs text-alarm" role="alert">
                           {fieldErrors.name}
                         </p>
                       )}
@@ -981,7 +1086,7 @@ export function BookingDrawer({
                             setEmail(e.target.value);
                             if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                           }}
-                          className="min-h-11 w-full rounded-xl border border-[#756F66] bg-[#1B1B1F] px-3 text-sm text-bone placeholder:text-stone focus:border-champagne focus:outline-none"
+                          className="min-h-12"
                         />
                         <input
                           type="tel"
@@ -989,56 +1094,56 @@ export function BookingDrawer({
                           placeholder="Phone (optional)"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          className="min-h-11 w-full rounded-xl border border-[#756F66] bg-[#1B1B1F] px-3 text-sm text-bone placeholder:text-stone focus:border-champagne focus:outline-none"
+                          className="min-h-12"
                         />
                       </div>
                       {fieldErrors.email && (
-                        <p className="text-xs text-red-400" role="alert">
+                        <p className="text-xs text-alarm" role="alert">
                           {fieldErrors.email}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-champagne/35 bg-elevated px-3 py-2.5">
-                    <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.09em] text-champagne">
+                  <div className="rounded-md border border-line bg-sheet px-3 py-2.5">
+                    <p className="mb-1.5 text-xs font-bold text-stencil">
                       What happens next
                     </p>
-                    <ol className="flex flex-col gap-1.5 text-[11.5px] text-stone">
+                    <ol className="flex flex-col gap-1.5 text-[13px] text-graphite">
                       <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-champagne text-[10px] font-bold text-champagne">
+                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
                           1
                         </span>
                         <span>
-                          <strong className="font-semibold text-bone">{artistName} reviews your brief</strong>{" "}
-                          and confirms fit &amp; date.
+                          <strong className="font-semibold text-ink">{artistName} reviews your brief</strong>{" "}
+                          and sends back a price and a date.
                         </span>
                       </li>
                       <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-champagne text-[10px] font-bold text-champagne">
+                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
                           2
                         </span>
                         <span>
-                          <strong className="font-semibold text-bone">
-                            Stripe link for {depositAmount} deposit
+                          <strong className="font-semibold text-ink">
+                            {depositAmount} deposit
                           </strong>{" "}
-                          sent only after approval.
+                          only once you accept their offer.
                         </span>
                       </li>
                       <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-champagne text-[10px] font-bold text-champagne">
+                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
                           3
                         </span>
                         <span>
-                          <strong className="font-semibold text-bone">Date locked</strong> &amp; studio
-                          prep guide sent to your inbox.
+                          <strong className="font-semibold text-ink">Date locked.</strong> Questions
+                          and prep stay on your request page, not in DMs.
                         </span>
                       </li>
                     </ol>
                   </div>
 
                   {(submitState === "error" || submitError) && (
-                    <p className="text-sm text-red-400" role="alert">
+                    <p className="text-sm text-alarm" role="alert">
                       {submitError || "Something went wrong. Please try again."}
                     </p>
                   )}
@@ -1047,21 +1152,21 @@ export function BookingDrawer({
             </div>
 
             <div
-              className="shrink-0 border-t border-bone/10 bg-elevated px-4 pt-3"
+              className="shrink-0 border-t border-ink/10 bg-sheet px-4 pt-3"
               style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}
             >
               {step === 1 && (
                 <>
                   <div className="mb-2.5 flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone">
+                      <p className="text-xs font-semibold text-graphite">
                         Estimated Total
                       </p>
-                      <p className="text-base font-bold text-bone">
+                      <p className="text-base font-bold text-ink">
                         {estimatePrice ?? "Quote after review"}
                       </p>
                     </div>
-                    <p className="text-right text-[11.5px] font-semibold text-champagne">
+                    <p className="text-right text-[13px] font-semibold text-stencil">
                       {estimateDeposit ? (
                         <>
                           {estimateDeposit.replace(/\s*deposit.*/i, "")} deposit
@@ -1078,23 +1183,15 @@ export function BookingDrawer({
                     </p>
                   </div>
                   {step1Hint ? (
-                    <p className="mb-2 text-center text-[12px] font-medium text-stone" role="status">
+                    <p className="mb-2 text-center text-[13px] font-medium text-graphite" role="status">
                       {step1Hint}
                     </p>
-                  ) : (
-                    <p className="mb-2 text-center text-[12px] font-medium text-bone" role="status">
-                      {placement} · {selectedTier?.label ?? "Quote after review"} ·{" "}
-                      {estimatePrice ?? "Quote after review"}
-                      <span className="mt-0.5 block text-[11px] font-semibold text-champagne">
-                        Deposit only after approval
-                      </span>
-                    </p>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     disabled={!canContinueStep1}
                     onClick={() => setStep(2)}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-champagne text-sm font-bold text-canvas disabled:opacity-40"
+                    className="btn btn-primary w-full"
                   >
                     {step1Cta}
                   </button>
@@ -1103,7 +1200,7 @@ export function BookingDrawer({
 
               {step === 2 && (
                 <div className="flex flex-col gap-2">
-                  <p className="text-center text-[12px] font-medium text-stone" role="status">
+                  <p className="text-center text-[13px] font-medium text-graphite" role="status">
                     {canContinueStep2
                       ? `Selected: ${
                           flexible
@@ -1116,10 +1213,10 @@ export function BookingDrawer({
                   </p>
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="min-w-0">
-                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
+                      <p className="text-xs font-semibold text-graphite">
                         Selected
                       </p>
-                      <p className="truncate text-[13.5px] font-bold text-bone">
+                      <p className="truncate text-[13.5px] font-bold text-ink">
                         {flexible
                           ? "Flexible dates"
                           : selectedDate
@@ -1132,7 +1229,7 @@ export function BookingDrawer({
                       type="button"
                       disabled={!canContinueStep2}
                       onClick={() => setStep(3)}
-                      className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-champagne px-4 text-sm font-bold text-canvas disabled:opacity-40"
+                      className="btn btn-primary shrink-0"
                     >
                       Next: Idea &amp; Contact →
                     </button>
@@ -1146,11 +1243,11 @@ export function BookingDrawer({
                     type="submit"
                     form="booking-drawer-form"
                     disabled={submitting || uploading}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-champagne text-sm font-bold text-canvas disabled:opacity-50"
+                    className="btn btn-primary w-full"
                   >
                     {submitting || uploading ? "Sending…" : "Send Consultation Request"}
                   </button>
-                  <p className="mt-1.5 text-center text-[11.5px] text-stone">
+                  <p className="mt-1.5 text-center text-[13px] text-graphite">
                     No payment today · Applied toward your final session
                   </p>
                 </>
@@ -1159,6 +1256,16 @@ export function BookingDrawer({
           </>
         )}
       </div>
+      {tryingOn && (
+        <TryItOn
+          art={pinnedReference ? [{ label: pinnedTitle || "Pinned piece", src: pinnedReference.imageUrl }] : []}
+          onClose={() => setTryingOn(false)}
+          onUse={(file) => {
+            addImages([file]);
+            setTryingOn(false);
+          }}
+        />
+      )}
     </div>
   );
 }

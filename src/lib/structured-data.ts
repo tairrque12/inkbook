@@ -13,12 +13,12 @@ export const TATTOO_BOOKING_SOFTWARE_FAQS: FaqItem[] = [
   {
     question: "Is InkBook free for tattoo artists?",
     answer:
-      "Yes. InkBook’s free plan includes a hosted booking page on ink-book.com, a consultation request form, an availability calendar, and email notifications. You can upgrade later if you want to take deposits through InkBook.",
+      "Yes. InkBook’s free plan includes a hosted booking page on ink-book.com, a consultation request form, an availability calendar, and email notifications.",
   },
   {
     question: "Do clients pay or leave a deposit when they request a booking?",
     answer:
-      "No. Clients submit a booking request with scope, preferred dates, and reference photos. There is no payment until you approve the request. Deposits are only collected when you enable that workflow.",
+      "No. Clients submit a booking request with scope, preferred dates, and reference photos. You reply with a price, a date and a deposit if you want one. After they accept, they pay you directly through your own payment link.",
   },
   {
     question: "How long does setup take?",
@@ -51,7 +51,7 @@ function organizationNode() {
     name: "InkBook",
     url: `${CANONICAL_ORIGIN}/`,
     description:
-      "Hosted booking pages for tattoo artists — replace Instagram DMs with a dark-gallery booking link.",
+      "Hosted booking pages for tattoo artists — replace Instagram DMs with a booking link.",
   };
 }
 
@@ -63,7 +63,7 @@ function softwareApplicationNode() {
     operatingSystem: "Web",
     url: `${CANONICAL_ORIGIN}/`,
     description:
-      "Free tattoo booking software: a dark-gallery booking page with live open dates, transparent session pricing, and client briefs — no DMs required.",
+      "Free tattoo booking software: a booking page with live open dates, transparent session pricing, and client briefs — no DMs required.",
     offers: {
       "@type": "Offer",
       price: "0",

@@ -4,10 +4,14 @@ const exchangeCodeForTokens = vi.fn();
 const getOAuthConfig = vi.fn();
 const saveRefreshToken = vi.fn();
 
-vi.mock("@/lib/google-oauth", () => ({
+vi.mock("@/lib/google-oauth", async (original) => ({
+  ...(await original<typeof import("@/lib/google-oauth")>()),
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
   getOAuthConfig: (...args: unknown[]) => getOAuthConfig(...args),
 }));
+
+// Who is signed in is covered in src/services/google-connect.test.ts.
+vi.mock("@/lib/admin-supabase", () => ({ requireAuth: async () => true }));
 
 vi.mock("@/services/artist-token-store", () => ({
   SupabaseVaultTokenStore: class {
@@ -21,7 +25,9 @@ vi.mock("@supabase/supabase-js", () => ({
 
 function callbackUrl(query: Record<string, string>) {
   const params = new URLSearchParams(query);
-  return new Request(`http://localhost/api/auth/google/callback?${params}`);
+  // The cookie the browser was given when the artist started connecting.
+  const headers = query.state ? { cookie: `inkbook-gcal=${query.state}` } : undefined;
+  return new Request(`http://localhost/api/auth/google/callback?${params}`, { headers });
 }
 
 describe("GET /api/auth/google/callback", () => {
@@ -68,7 +74,7 @@ describe("GET /api/auth/google/callback", () => {
 
     const { GET } = await loadRoute();
     const slug = "%s<script>alert(1)</script>";
-    const res = await GET(callbackUrl({ code: "auth-code", state: slug }));
+    const res = await GET(callbackUrl({ code: "auth-code", state: `${slug}.nonce` }));
     const body = await res.text();
 
     expect(res.status).toBe(500);
@@ -96,7 +102,7 @@ describe("GET /api/auth/google/callback", () => {
     saveRefreshToken.mockResolvedValue(undefined);
 
     const { GET } = await loadRoute();
-    const res = await GET(callbackUrl({ code: "auth-code", state: "ada-ink" }));
+    const res = await GET(callbackUrl({ code: "auth-code", state: "ada-ink.nonce" }));
     const body = await res.text();
 
     expect(res.status).toBe(200);

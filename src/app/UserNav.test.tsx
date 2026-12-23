@@ -22,7 +22,7 @@ describe("UserNav", () => {
 
     const signIn = await screen.findByRole("link", { name: /sign in/i });
     expect(signIn).toHaveAttribute("href", "/login");
-    expect(signIn.className).toMatch(/rounded-full/);
+    expect(signIn.className).toMatch(/rounded-md/);
     expect(
       screen.queryByRole("link", { name: /^get started$/i })
     ).not.toBeInTheDocument();

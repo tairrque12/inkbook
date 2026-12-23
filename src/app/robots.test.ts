@@ -6,7 +6,7 @@ describe("robots.ts", () => {
     const result = robots();
     expect(result.rules).toMatchObject({
       allow: "/",
-      disallow: ["/admin", "/dashboard", "/onboarding", "/api", "/welcome"],
+      disallow: ["/admin", "/dashboard", "/onboarding", "/api", "/welcome", "/request"],
     });
     expect(result.sitemap).toBe("https://www.ink-book.com/sitemap.xml");
     expect(new URL(String(result.sitemap)).origin).toBe(

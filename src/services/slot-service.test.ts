@@ -44,10 +44,10 @@ function makeDb(overrides: {
         }),
       }),
       delete: vi.fn().mockReturnValue({
-        eq: vi.fn().mockResolvedValue(deleteResult),
+        eq: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue(deleteResult) }),
       }),
       update: vi.fn().mockReturnValue({
-        eq: vi.fn().mockResolvedValue(updateResult),
+        eq: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue(updateResult) }),
       }),
     }),
   }
@@ -168,14 +168,14 @@ describe('SlotService', () => {
     it('deletes a slot by id', async () => {
       const db = makeDb()
       const svc = new SlotService(db as never)
-      await svc.delete('slot-1')
+      await svc.delete('slot-1', 'miguel')
       const fromResult = db.from.mock.results[0].value
       expect(fromResult.delete).toHaveBeenCalled()
     })
 
     it('throws when delete fails', async () => {
       const svc = new SlotService(makeDb({ deleteError: { message: 'delete failed' } }) as never)
-      await expect(svc.delete('slot-1')).rejects.toThrow('delete failed')
+      await expect(svc.delete('slot-1', 'miguel')).rejects.toThrow('delete failed')
     })
   })
 
@@ -183,14 +183,14 @@ describe('SlotService', () => {
     it('updates slot status to BOOKED', async () => {
       const db = makeDb()
       const svc = new SlotService(db as never)
-      await svc.markBooked('slot-1')
+      await svc.markBooked('slot-1', 'miguel')
       const fromResult = db.from.mock.results[0].value
       expect(fromResult.update).toHaveBeenCalledWith({ status: 'BOOKED' })
     })
 
     it('throws when update fails', async () => {
       const svc = new SlotService(makeDb({ updateError: { message: 'update failed' } }) as never)
-      await expect(svc.markBooked('slot-1')).rejects.toThrow('update failed')
+      await expect(svc.markBooked('slot-1', 'miguel')).rejects.toThrow('update failed')
     })
   })
 })

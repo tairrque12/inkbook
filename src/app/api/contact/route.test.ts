@@ -140,7 +140,10 @@ describe("POST /api/contact", () => {
     const { POST } = await loadRoute();
     const res = await POST(contactRequest({ ...baseBody, artistSlug: "ada-ink" }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true });
+    expect(await res.json()).toEqual({
+      success: true,
+      roomPath: expect.stringMatching(/^\/request\/c1\./),
+    });
     expect(emailsSend).not.toHaveBeenCalled();
     const logged = JSON.stringify(logSpy.mock.calls);
     expect(logged).not.toContain("client@example.test");

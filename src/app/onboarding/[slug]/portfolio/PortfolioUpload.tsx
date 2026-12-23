@@ -77,7 +77,7 @@ export function PortfolioUpload({ slug, plan }: { slug: string; plan: string }) 
               <button
                 type="button"
                 onClick={() => removeEntry(i)}
-                className="absolute -top-1.5 -left-1.5 w-5 h-5 bg-[#222] text-cream rounded-full flex items-center justify-center text-xs leading-none hover:bg-red-800 transition-colors border border-border"
+                className="absolute -top-1.5 -left-1.5 w-5 h-5 bg-ink text-white rounded-full flex items-center justify-center text-xs leading-none hover:bg-alarm transition-colors border border-line"
                 aria-label="Remove"
               >
                 ×
@@ -89,7 +89,7 @@ export function PortfolioUpload({ slug, plan }: { slug: string; plan: string }) 
 
       {/* Add photos button */}
       {entries.length < MAX_PORTFOLIO_IMAGES && (
-        <label className="flex items-center justify-center gap-2 h-12 px-4 border border-dashed border-border rounded cursor-pointer text-muted text-sm hover:border-cream/40 hover:text-cream transition-colors">
+        <label className="flex items-center justify-center gap-2 h-12 px-4 border border-dashed border-line rounded cursor-pointer text-graphite text-sm hover:border-ink/40 hover:text-ink transition-colors">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
             <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
@@ -105,13 +105,13 @@ export function PortfolioUpload({ slug, plan }: { slug: string; plan: string }) 
         </label>
       )}
 
-      {error && <p className="text-red-400 text-xs">{error}</p>}
+      {error && <p className="text-alarm text-xs">{error}</p>}
 
-      <p className="text-[#444] text-xs">
+      <p className="text-graphite text-xs">
         Up to {MAX_PORTFOLIO_IMAGES} photos · JPEG, PNG, or WebP · 8MB max per photo
       </p>
 
-      <p className="text-[10px] text-muted">
+      <p className="text-xs text-graphite">
         Photos will be uploaded when you create your account at the end of setup.
       </p>
 
@@ -119,14 +119,14 @@ export function PortfolioUpload({ slug, plan }: { slug: string; plan: string }) 
         <button
           type="button"
           onClick={handleContinue}
-          className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors"
+          className="btn btn-primary"
         >
           {entries.length === 0 ? "Continue →" : `Continue with ${entries.length} photo${entries.length !== 1 ? "s" : ""} →`}
         </button>
         <button
           type="button"
           onClick={handleSkip}
-          className="h-10 text-muted text-xs tracking-wider uppercase hover:text-cream transition-colors"
+          className="h-10 text-graphite text-xs hover:text-ink transition-colors"
         >
           Skip for now
         </button>

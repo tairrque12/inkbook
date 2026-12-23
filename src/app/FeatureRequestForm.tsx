@@ -37,11 +37,11 @@ export function FeatureRequestForm() {
   if (submitted) {
     return (
       <div className="flex flex-col items-center gap-3 py-4">
-        <span className="text-gold text-3xl leading-none">✓</span>
-        <p className="text-cream text-xl font-light">Thanks for your input.</p>
-        <p className="text-muted text-sm text-center">
+        <span className="text-stencil text-3xl leading-none">✓</span>
+        <p className="text-ink text-xl">Thanks for your input.</p>
+        <p className="text-graphite text-sm text-center">
           We&apos;re building inkbook for artists like you. We&apos;ll keep you
-          posted at <span className="text-cream">{email}</span>.
+          posted at <span className="text-ink">{email}</span>.
         </p>
       </div>
     );
@@ -50,7 +50,7 @@ export function FeatureRequestForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6 text-left">
       <div>
-        <label className="text-[10px] tracking-widest uppercase text-muted mb-3 block">
+        <label className="text-xs text-graphite mb-3 block">
           What features do you wish you had?
         </label>
         <div className="flex flex-wrap gap-2">
@@ -61,8 +61,8 @@ export function FeatureRequestForm() {
               onClick={() => toggleFeature(feature)}
               className={`px-3 py-1.5 text-xs border transition-colors ${
                 selectedFeatures.includes(feature)
-                  ? "border-gold text-gold bg-gold/10"
-                  : "border-border text-muted hover:border-cream/50 hover:text-cream"
+                  ? "border-stencil text-stencil bg-sun"
+                  : "border-line text-graphite hover:border-ink/50 hover:text-ink"
               }`}
             >
               {feature}
@@ -72,7 +72,7 @@ export function FeatureRequestForm() {
       </div>
 
       <div>
-        <label className="text-[10px] tracking-widest uppercase text-muted mb-2 block">
+        <label className="text-xs text-graphite mb-2 block">
           Something else? Tell us
         </label>
         <input
@@ -85,7 +85,7 @@ export function FeatureRequestForm() {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="text-[10px] tracking-widest uppercase text-muted mb-2 block">
+          <label className="text-xs text-graphite mb-2 block">
             Email
           </label>
           <input
@@ -97,7 +97,7 @@ export function FeatureRequestForm() {
           />
         </div>
         <div>
-          <label className="text-[10px] tracking-widest uppercase text-muted mb-2 block">
+          <label className="text-xs text-graphite mb-2 block">
             Instagram
           </label>
           <input
@@ -111,7 +111,7 @@ export function FeatureRequestForm() {
 
       <button
         type="submit"
-        className="h-12 px-8 bg-cream text-black text-[11px] tracking-widest uppercase hover:bg-cream/90 transition-colors font-semibold"
+        className="h-12 px-8 bg-ink text-white text-xs hover:bg-ink/90 transition-colors font-semibold"
       >
         Submit feedback
       </button>

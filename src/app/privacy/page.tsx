@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteFooter, SiteHeader } from "../SiteChrome";
 import { CANONICAL_ORIGIN } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -13,33 +14,21 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="bg-canvas text-bone min-h-screen">
-      <nav className="flex items-center justify-between px-5 lg:px-16 py-5 border-b border-hairline">
-        <Link
-          href="/"
-          className="font-display text-[22px] text-bone hover:text-champagne transition-colors"
-        >
-          ink<span className="text-champagne font-medium">book</span>
-        </Link>
-        <Link
-          href="/"
-          className="inline-flex items-center min-h-11 text-sm text-stone hover:text-champagne transition-colors"
-        >
-          Home
-        </Link>
-      </nav>
+    <div className="min-h-screen">
+      <SiteHeader />
+      <main>
 
-      <article className="max-w-2xl mx-auto px-5 lg:px-0 py-12 lg:py-16">
-        <h1 className="font-display text-3xl md:text-4xl text-bone mb-3">
+      <article className="mx-auto max-w-2xl px-4 sm:px-8 py-12 lg:py-16">
+        <h1 className="mb-4 font-display text-7xl sm:text-8xl font-semibold leading-[0.92] text-ink">
           Privacy
         </h1>
-        <p className="text-stone text-sm mb-10">
-          Last updated: December 21, 2026
+        <p className="text-graphite text-sm mb-10">
+          Last updated: December 23, 2026
         </p>
 
-        <div className="space-y-8 text-[15px] leading-relaxed text-bone/90">
+        <div className="space-y-8 text-[15px] leading-relaxed text-ink/90">
           <section>
-            <h2 className="text-lg font-semibold text-bone mb-2">
+            <h2 className="text-lg font-semibold text-ink mb-2">
               Product analytics
             </h2>
             <p>
@@ -51,19 +40,19 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-bone mb-2">
+            <h2 className="text-lg font-semibold text-ink mb-2">
               What we exclude
             </h2>
             <p>
               PostHog does not load or capture on private admin, dashboard,
-              onboarding, or welcome routes. Session replay stays off on login
+              onboarding, welcome, or request pages. Session replay stays off on login
               and signup pages (password forms). If you navigate from a public
               page into an excluded area, capturing and session recording stop.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-bone mb-2">
+            <h2 className="text-lg font-semibold text-ink mb-2">
               Session replays &amp; inputs
             </h2>
             <p>
@@ -74,7 +63,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-bone mb-2">
+            <h2 className="text-lg font-semibold text-ink mb-2">
               We do not sell your data
             </h2>
             <p>
@@ -84,17 +73,19 @@ export default function PrivacyPage() {
           </section>
         </div>
 
-        <p className="mt-12 text-sm text-stone">
+        <p className="mt-12 text-sm text-graphite">
           Questions? Reach us through the contact options on{" "}
           <Link
             href="/tattoo-booking-software"
-            className="text-champagne hover:text-champagne-hover transition-colors"
+            className="text-stencil hover:text-stencil-deep transition-colors"
           >
             the artist product page
           </Link>
           .
         </p>
       </article>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }
