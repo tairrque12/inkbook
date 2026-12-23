@@ -25,7 +25,7 @@ export default async function WelcomePage({
         <div className="w-full max-w-md">
           <span className="text-stencil text-4xl leading-none block mb-6">✓</span>
 
-          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-4">
+          <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-4">
             You&apos;re live.
           </h1>
           <p className="text-graphite text-[15px] mb-8 leading-relaxed">

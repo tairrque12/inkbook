@@ -215,7 +215,7 @@ export function TryItOn({
       <div className="flex h-full flex-col">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2">
           <div>
-            <h2 className="font-display text-2xl font-semibold leading-none">Try it on</h2>
+            <h2 className="font-display text-4xl font-semibold leading-[0.92]">Try it on</h2>
             <p className="mt-0.5 text-sm text-graphite">Your photo stays on this device unless you add it to a request.</p>
           </div>
           <button type="button" onClick={onClose} className="btn btn-quiet shrink-0">

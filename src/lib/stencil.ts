@@ -8,12 +8,17 @@ export function readyStencil(imageUrl: string): string | null {
   return match ? `/stencils/${match[1]}.webp` : null;
 }
 
-const CUTOUTS = new Set(["9FinalVersion", "MiguelTat1", "MiguelTat2", "MiguelTat3", "MiguelTat6"]);
+/** In the order they stand in the line-up. */
+const CUTOUTS = ["MiguelTat1", "MiguelTat6", "MiguelTat3", "9FinalVersion", "MiguelTat2"];
 
 /** Sleeves cut out of their photo background, for pieces where the whole limb is in frame. */
 export function cutout(imageUrl: string): string | null {
   const name = /^\/portfolio\/([\w-]+)\.JPEG$/i.exec(imageUrl)?.[1];
-  return name && CUTOUTS.has(name) ? `/cutouts/${name}.webp` : null;
+  return name && CUTOUTS.includes(name) ? `/cutouts/${name}.webp` : null;
+}
+
+export function cutoutOrder(src: string): number {
+  return CUTOUTS.findIndex((name) => src.endsWith(`/${name}.webp`));
 }
 
 function gaussianKernel(sigma: number): Float32Array {

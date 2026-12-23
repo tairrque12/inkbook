@@ -22,7 +22,7 @@ export default async function AvailabilityPage({
       <div className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-lg">
           <p className="text-xs text-graphite mb-4">Step 6 of 6</p>
-          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-2">
+          <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-2">
             Set your availability.
           </h1>
           <p className="text-graphite text-[15px] mb-8 leading-relaxed">

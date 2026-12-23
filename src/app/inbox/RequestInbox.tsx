@@ -311,7 +311,7 @@ function RequestDetail({
 
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div>
-          <h2 className="font-display text-4xl font-semibold leading-none sm:text-5xl">{c.customerName}</h2>
+          <h2 className="font-display text-6xl leading-[0.92] sm:text-8xl">{c.customerName}</h2>
           <p className="mt-2 text-[15px] font-semibold text-stencil">{STAGE_LABEL[stage]}</p>
         </div>
         <div className="flex flex-wrap gap-2">

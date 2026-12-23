@@ -58,7 +58,7 @@ function CalendarMonth({
           let cls = "text-graphite cursor-default";
           if (!isPast) {
             cls = isOn
-              ? "bg-stencil text-white cursor-pointer ring-1 ring-open"
+              ? "bg-sun text-ink font-bold cursor-pointer ring-1 ring-open"
               : "text-graphite hover:bg-sheet cursor-pointer";
           }
 
@@ -242,7 +242,7 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
       {/* Legend */}
       <div className="flex items-center gap-4 text-xs text-graphite">
         <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-stencil inline-block" /> Available
+          <span className="w-3 h-3 rounded-sm bg-sun inline-block" /> Available
         </span>
         <span className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-sheet border border-line inline-block" /> Click to select

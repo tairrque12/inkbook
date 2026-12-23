@@ -67,7 +67,7 @@ function MonthCalendar({
           if (isPast) {
             cls = 'text-graphite/40 cursor-default'
           } else if (isSelected) {
-            cls = 'bg-stencil text-white font-semibold cursor-pointer'
+            cls = 'bg-sun text-ink font-bold cursor-pointer'
           } else if (isSaved) {
             cls = 'bg-alarm/10 text-alarm hover:bg-alarm/10 cursor-pointer'
           }
@@ -188,7 +188,7 @@ export function AdminDashboard({ slug, artistName, pricing = [] }: {
   return (
     <div className="mx-auto max-w-[1180px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-semibold leading-[0.9]">
+        <h1 className="font-display text-[clamp(4.4rem,10vw,8rem)] leading-[0.92]">
           {tab === 'requests' ? 'Requests' : 'Open dates'}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ export function AdminDashboard({ slug, artistName, pricing = [] }: {
               type="button"
               aria-pressed={tab === t}
               onClick={() => setTab(t)}
-              className={`btn ${tab === t ? 'btn-primary' : 'btn-line'}`}
+              className={`btn ${tab === t ? 'border-2 border-ink bg-ink text-white' : 'btn-line'}`}
             >
               {t === 'requests' ? 'Requests' : 'Availability'}
             </button>
@@ -232,7 +232,7 @@ export function AdminDashboard({ slug, artistName, pricing = [] }: {
             <p className="text-graphite text-xs">Tap the days you&apos;re free. Clients see them as soon as you save.</p>
             <div className="flex items-center gap-3 text-xs text-graphite">
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-stencil inline-block" /> Open
+                <span className="w-2.5 h-2.5 rounded-sm bg-sun inline-block" /> Open
               </span>
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-sm bg-alarm/10 inline-block" /> Removing

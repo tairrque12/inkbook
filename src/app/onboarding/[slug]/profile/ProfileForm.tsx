@@ -98,7 +98,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
                 onClick={() => toggleStyle(style)}
                 className={`px-3 py-1.5 text-xs border transition-colors ${
                   selected
-                    ? "border-stencil text-stencil bg-stencil/10"
+                    ? "border-stencil text-stencil bg-sun"
                     : "border-line text-graphite hover:border-ink/40 hover:text-ink"
                 }`}
               >

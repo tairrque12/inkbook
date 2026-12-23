@@ -202,7 +202,7 @@ export function SearchArtists({
                 ) : (
                   <span
                     aria-hidden="true"
-                    className={`flex h-full w-full items-center justify-center font-display font-semibold leading-none text-stencil ${isHero ? "text-4xl" : "text-[11rem]"}`}
+                    className={`flex h-full w-full items-center justify-center font-display font-semibold leading-[0.92] text-stencil ${isHero ? "text-4xl" : "text-[11rem]"}`}
                   >
                     {artistMonogram(artist.name)}
                   </span>
@@ -244,7 +244,7 @@ export function SearchArtists({
     <>
       {showHeading && (
         <>
-          <h1 className="mb-8 font-display text-[clamp(2.4rem,8.6vw,8rem)] font-semibold leading-[0.85] text-ink">
+          <h1 className="mb-8 font-display text-[clamp(4.6rem,19vw,17rem)] leading-[0.92] text-ink">
             Find your artist
           </h1>
         </>

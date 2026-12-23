@@ -20,7 +20,7 @@ import {
 import { instagramHandle } from "@/lib/homepage-availability";
 import { readyStencil } from "@/lib/stencil";
 import { Wordmark } from "../SiteChrome";
-import { SleeveLineup, lineupOf } from "../SleeveLineup";
+import { LineupHero, lineupOf } from "../SleeveLineup";
 import { StencilReveal } from "../StencilReveal";
 import { TryItOn } from "../TryItOn";
 import { BookingDrawer, type BookingDrawerStep } from "./BookingDrawer";
@@ -82,7 +82,7 @@ function HeroMonogram({ name }: { name: string }) {
       className="flex h-full w-full items-center justify-center bg-sheet"
       aria-hidden
     >
-      <span className="font-display text-[12rem] font-semibold leading-none text-stencil">{initial}</span>
+      <span className="font-display text-[12rem] font-semibold leading-[0.92] text-stencil">{initial}</span>
     </div>
   );
 }
@@ -122,6 +122,13 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
       ? `${upcoming.length} open date${upcoming.length === 1 ? "" : "s"}`
       : null;
   const instagram = instagramHandle(artist.instagram);
+  // A link such as /miguel?piece=3 lands with that piece open.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("piece");
+    const index = id ? artist.portfolio.findIndex((item) => item.id === id) : -1;
+    if (index >= 0) setSheetIndex(index);
+  }, [artist.portfolio]);
+
   const sleeves = lineupOf(artist.portfolio);
   const city = formatCityDisplay(artist.location);
   const styleLine = artist.styles.slice(0, 3).join(", ");
@@ -211,38 +218,31 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
 
       <div className="mx-auto w-full max-w-[1320px] sm:px-4">
         {showHero && sleeves.length > 2 ? (
-          <section>
-            <div className="px-4 pt-6 lg:pt-9">
-              <h1 className="-ml-[0.05em] font-display text-[clamp(3rem,20.5vw,17.5rem)] leading-[0.8]">{artist.name}</h1>
-              <div className="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 lg:mt-10">
-                <div>
-                  {subtitle && <p className="text-[17px] font-semibold">{subtitle}</p>}
-                  {artist.bio && (
-                    <p className="mt-2 hidden max-w-[52ch] text-[17px] leading-relaxed text-graphite lg:block">{artist.bio}</p>
-                  )}
-                </div>
+          <div data-testid="profile-hero-frame" className="mx-[calc(50%-50vw)]">
+            <LineupHero
+              aboveDock
+              word={artist.name}
+              sleeves={sleeves}
+              onPick={(index, opener) => {
+                openerRef.current = opener;
+                setSheetIndex(index);
+              }}
+            >
+              <div className="bg-ink p-4 text-white sm:max-w-[430px] lg:p-5">
+                {subtitle && <p className="text-lg font-semibold leading-snug">{subtitle}</p>}
                 {pill && (
-                  <p className="inline-flex items-center gap-2 text-[15px] font-bold text-open">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-open" aria-hidden />
+                  <p className="mt-1.5 inline-flex items-center gap-2 font-semibold text-sun">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-sun" aria-hidden />
                     {pill}
                   </p>
                 )}
               </div>
-            </div>
-            <div data-testid="profile-hero-frame">
-              <SleeveLineup
-                sleeves={sleeves}
-                onPick={(index, opener) => {
-                  openerRef.current = opener;
-                  setSheetIndex(index);
-                }}
-              />
-            </div>
-          </section>
+            </LineupHero>
+          </div>
         ) : showHero ? (
           <section className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-14 lg:px-4 lg:pt-10">
             <div className="px-4 pb-6 pt-7 lg:flex lg:flex-col lg:justify-center lg:px-0 lg:py-0">
-              <h1 className="font-display text-[clamp(3.4rem,17vw,16rem)] font-semibold leading-[0.8] text-ink">
+              <h1 className="font-display text-[clamp(6rem,17vw,16rem)] leading-[0.92] text-sun">
                 {artist.name}
               </h1>
               {subtitle && <p className="mt-9 text-[17px] text-ink">{subtitle}</p>}
@@ -310,7 +310,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             className="flex items-end justify-between gap-3 px-4 pb-4 pt-6"
           >
             <div className="min-w-0">
-              <p className="truncate font-display text-4xl font-semibold leading-none text-ink">
+              <p className="truncate font-display text-7xl font-semibold leading-[0.92] text-ink">
                 {artist.name}
               </p>
               {subtitle && <p className="mt-1.5 truncate text-sm text-graphite">{subtitle}</p>}
@@ -410,7 +410,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             hidden={tab !== "about"}
           >
             <section id="about" className="max-w-[68ch] space-y-5">
-              <h2 className="font-display text-5xl font-semibold leading-none text-ink">Meet {artist.name}</h2>
+              <h2 className="font-display text-8xl font-semibold leading-[0.92] text-ink">Meet {artist.name}</h2>
               {artist.bio && <p className="text-[17px] leading-relaxed text-ink">{artist.bio}</p>}
               {city && <p className="text-sm text-stencil">{city}</p>}
               {artist.styles.length > 0 && (
@@ -442,7 +442,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
       </div>
 
       <div
-        className="artist-dock fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-paper px-4 pt-3 sm:px-8"
+        className="artist-dock fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-sheet px-4 pt-3 sm:px-8"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto flex max-w-[1256px] items-center justify-between gap-3">

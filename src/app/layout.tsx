@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import { Archivo } from "next/font/google";
+import { Big_Shoulders, Bricolage_Grotesque } from "next/font/google";
 import { SiteAnalytics } from "./SiteAnalytics";
 import { PostHogAnalytics } from "./PostHogAnalytics";
 import "./globals.css";
 
-const archivo = Archivo({
+const display = Big_Shoulders({
   subsets: ["latin"],
-  axes: ["wdth"],
+  display: "swap",
+  variable: "--font-display",
+});
+
+const body = Bricolage_Grotesque({
+  subsets: ["latin"],
   display: "swap",
   variable: "--font-body",
 });
@@ -23,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body className="bg-paper text-ink font-sans antialiased">
         {children}
         <PostHogAnalytics />

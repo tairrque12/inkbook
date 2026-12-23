@@ -43,7 +43,7 @@ export default function PlanPage() {
       <div className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-2xl">
           <p className="text-xs text-graphite mb-4">Step 2 of 6</p>
-          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-2">Choose your plan.</h1>
+          <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-2">Choose your plan.</h1>
           <p className="text-graphite text-sm mb-12">
             Free forever. Pro is coming soon.
           </p>
@@ -77,7 +77,7 @@ export default function PlanPage() {
             {/* Pro — coming soon */}
             <div className="border border-stencil/40 p-8 flex flex-col gap-6 relative">
               <div className="absolute top-5 right-5">
-                <span className="text-xs bg-stencil/10 text-stencil px-3 py-1.5 border border-stencil/20">
+                <span className="text-xs bg-sun text-stencil px-3 py-1.5 border border-stencil/20">
                   Coming Soon
                 </span>
               </div>
@@ -142,7 +142,7 @@ export default function PlanPage() {
                     />
                     <button
                       type="submit"
-                      className="h-11 bg-stencil/10 border border-stencil/40 text-stencil text-xs hover:bg-stencil/20 transition-colors font-semibold"
+                      className="h-11 bg-sun border border-stencil/40 text-stencil text-xs hover:bg-stencil/20 transition-colors font-semibold"
                     >
                       Join Pro beta →
                     </button>

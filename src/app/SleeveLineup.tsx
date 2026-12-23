@@ -1,8 +1,10 @@
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
 import type { PortfolioItem } from "@/lib/mock-artists";
-import { cutout } from "@/lib/stencil";
+import { cutout, cutoutOrder } from "@/lib/stencil";
 
 export interface Sleeve {
+  id: string;
   /** Position in the artist's portfolio. */
   index: number;
   title: string;
@@ -10,57 +12,76 @@ export interface Sleeve {
 }
 
 export function lineupOf(portfolio: PortfolioItem[]): Sleeve[] {
-  return portfolio.flatMap((item, index) => {
-    const src = cutout(item.imageUrl);
-    return src ? [{ index, title: item.title || "Tattoo", src }] : [];
-  });
+  return portfolio
+    .flatMap((item, index) => {
+      const src = cutout(item.imageUrl);
+      return src ? [{ id: item.id, index, title: item.title || "Tattoo", src }] : [];
+    })
+    .sort((a, b) => cutoutOrder(a.src) - cutoutOrder(b.src));
 }
 
-/** Sleeves standing side by side, bleeding off the band top and bottom. Pick one to start from it. */
-export function SleeveLineup({
+/** Font size, in vw, that makes a word fill the screen edge to edge. */
+function fillWidth(word: string): number {
+  const units = [...word.toUpperCase()].reduce((sum, ch) => sum + (/[I1.' ]/.test(ch) ? 0.5 : /[MW]/.test(ch) ? 1.35 : 1), 0);
+  return Math.min(48, Math.round(1880 / units) / 10);
+}
+
+/** One giant word with real sleeves standing in front of it. Pick a sleeve to start from it. */
+export function LineupHero({
+  word,
   sleeves,
-  onPick,
   href,
+  onPick,
+  aboveDock = false,
+  children,
 }: {
+  word: string;
   sleeves: Sleeve[];
+  href?: (id: string) => string;
   onPick?: (index: number, opener: HTMLButtonElement) => void;
-  href?: string;
+  /** Leave room for the fixed booking bar. */
+  aboveDock?: boolean;
+  children: ReactNode;
 }) {
-  const item =
-    "group flex h-full w-full flex-col outline-offset-[-2px]";
   const inside = (s: Sleeve) => (
-    <>
-      <span className="relative block min-h-0 flex-1 [overflow-x:visible] [overflow-y:clip]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- transparent cut-out, already sized */}
-        <img
-          src={s.src}
-          alt=""
-          className="absolute left-1/2 top-[-9%] h-[120%] w-auto max-w-none -translate-x-1/2 transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-        />
-      </span>
-      <span className="block border-t-2 border-ink py-3 pr-2 text-left text-[15px] font-bold leading-snug group-hover:underline">
-        {s.title}
-      </span>
-    </>
+    // eslint-disable-next-line @next/next/no-img-element -- transparent cut-out, already sized
+    <img src={s.src} alt={s.title} draggable={false} className="h-full w-auto max-w-none" />
   );
   return (
-    <ul
-      aria-label="Pick a piece"
-      className="mt-6 flex h-[440px] snap-x scroll-pl-4 overflow-x-auto px-4 [scrollbar-width:none] lg:mt-10 lg:h-[min(66vh,640px)] lg:overflow-visible"
+    <section
+      className={`relative flex max-h-[1100px] flex-col overflow-hidden ${aboveDock ? "h-[calc(100svh-140px)] min-h-[540px]" : "h-[calc(100svh-66px)] min-h-[600px]"}`}
     >
-      {sleeves.map((s) => (
-        <li key={s.src} className="h-full w-[46vw] shrink-0 snap-start sm:w-[28vw] lg:w-auto lg:flex-1">
-          {href ? (
-            <Link href={href} className={item}>
-              {inside(s)}
-            </Link>
-          ) : (
-            <button type="button" className={item} onClick={(e) => onPick?.(s.index, e.currentTarget)}>
-              {inside(s)}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
+      <h1
+        className="pointer-events-none absolute inset-x-0 top-[2.5%] whitespace-nowrap text-center font-display leading-[0.92] text-sun"
+        style={{ fontSize: `${fillWidth(word)}vw` }}
+      >
+        {word}
+      </h1>
+      <ul
+        aria-label="Pick a piece"
+        className="relative mt-auto flex h-[74%] snap-x snap-proximity items-end gap-[5vw] overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[88%] lg:justify-center lg:gap-[3.2vw] lg:overflow-hidden lg:px-0"
+      >
+        {sleeves.map((s, i) => (
+          <li
+            key={s.id}
+            className="h-[92%] shrink-0 snap-center lg:h-[min(96%,50vw)]"
+            style={{ "--drop": `${[14, 20, 6, 17, 10][i % 5]}%` } as CSSProperties}
+          >
+            {href ? (
+              <Link href={href(s.id)} className="sleeve block h-full">
+                {inside(s)}
+              </Link>
+            ) : (
+              <button type="button" className="sleeve block h-full" onClick={(e) => onPick?.(s.index, e.currentTarget)}>
+                {inside(s)}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="relative z-10 flex flex-col sm:pointer-events-none sm:absolute sm:inset-x-8 sm:bottom-7 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:[&>*]:pointer-events-auto">
+        {children}
+      </div>
+    </section>
   );
 }

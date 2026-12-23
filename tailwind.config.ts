@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-/** Blackwork: black on white, square corners. Skin is the only colour; red is for errors. */
+/** Line-up: sky-blue ground, yellow for the loud words and the next step, black for everything read. */
 const config: Config = {
   content: ["./src/components/**/*.{ts,tsx}", "./src/app/**/*.{ts,tsx}"],
   theme: {
@@ -8,6 +8,7 @@ const config: Config = {
       colors: {
         paper: "rgb(var(--paper) / <alpha-value>)",
         sheet: "rgb(var(--sheet) / <alpha-value>)",
+        sun: "rgb(var(--sun) / <alpha-value>)",
         ink: "rgb(var(--ink) / <alpha-value>)",
         graphite: "rgb(var(--graphite) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
@@ -21,7 +22,7 @@ const config: Config = {
       borderRadius: { md: "0", sm: "0" },
       fontFamily: {
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
-        display: ["var(--font-body)", "Arial Black", "sans-serif"],
+        display: ["var(--font-display)", "Impact", "sans-serif"],
       },
     },
   },

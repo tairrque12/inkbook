@@ -77,7 +77,7 @@ export function PricingDeposits({
                 aria-pressed={selected}
                 className={`flex items-center justify-between gap-3 rounded-md border px-3.5 py-3 text-left transition-colors ${
                   selected
-                    ? "border-stencil bg-stencil/10"
+                    ? "border-stencil bg-sun"
                     : "border-line bg-sheet"
                 }`}
               >
@@ -99,7 +99,7 @@ export function PricingDeposits({
 
       <div
         data-testid="deposit-trust-box"
-        className="mt-3 flex items-start gap-2.5 rounded-md border border-stencil/35 bg-stencil/10 px-3.5 py-3"
+        className="mt-3 flex items-start gap-2.5 rounded-md border border-stencil/35 bg-sun px-3.5 py-3"
       >
         <span className="mt-0.5 shrink-0 text-stencil" aria-hidden>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">

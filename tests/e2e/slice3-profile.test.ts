@@ -131,7 +131,7 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.contentWidth).toBeLessThanOrEqual(1320);
     expect(layout.heroWidth).toBeGreaterThanOrEqual(400);
-    expect(layout.heroWidth).toBeLessThanOrEqual(1320);
+    expect(layout.heroWidth).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.heroHeight).toBeGreaterThanOrEqual(410);
     expect(layout.heroHeight).toBeLessThanOrEqual(layout.innerHeight);
     expect(layout.heroTop).toBeLessThan(layout.dockTop - 150);

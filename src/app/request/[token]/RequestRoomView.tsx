@@ -96,7 +96,7 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
   return (
     <main className="mx-auto max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
       <div role="status">
-        <h1 className="max-w-[16ch] font-display text-[clamp(2.4rem,6.4vw,5.2rem)] font-semibold leading-[0.88] text-ink">
+        <h1 className="max-w-[16ch] font-display text-[clamp(4.2rem,11vw,9rem)] font-semibold leading-[0.92] text-ink">
           {title}
         </h1>
         <p className="mt-5 max-w-[52ch] text-lg text-graphite">{text}</p>

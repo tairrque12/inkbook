@@ -71,7 +71,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForTimeout(700);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Wear\s*it for\s*life/i
+      /^inked$/i
     );
     await expect(
       page.getByRole("navigation", { name: /primary/i }).getByRole("link", {
@@ -113,8 +113,8 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
       };
     });
     expect(fontVars.body.length).toBeGreaterThan(0);
-    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/archivo/i);
-    expect(fontVars.headingFamily.toLowerCase()).toMatch(/archivo/i);
+    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/bricolage/i);
+    expect(fontVars.headingFamily.toLowerCase()).toMatch(/shoulders/i);
 
     const shot = await capture(page, "home-390-fold.png", false);
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
@@ -146,7 +146,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForSelector('h1');
     await page.waitForTimeout(700);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Wear\s*it for\s*life/i
+      /^inked$/i
     );
 
     const primaryCta = page

@@ -61,7 +61,7 @@ export function FeatureRequestForm() {
               onClick={() => toggleFeature(feature)}
               className={`px-3 py-1.5 text-xs border transition-colors ${
                 selectedFeatures.includes(feature)
-                  ? "border-stencil text-stencil bg-stencil/10"
+                  ? "border-stencil text-stencil bg-sun"
                   : "border-line text-graphite hover:border-ink/50 hover:text-ink"
               }`}
             >

@@ -131,7 +131,7 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     if (await openDay.count()) {
       await openDay.click();
       await expect(openDay).toHaveAttribute("aria-pressed", "true");
-      await expect(openDay).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      await expect(openDay).toHaveCSS("background-color", "rgb(11, 11, 12)");
       await expect(openDay).toHaveCSS("color", "rgb(255, 255, 255)");
     }
 

@@ -136,13 +136,13 @@ export async function POST(req: Request) {
           to: email,
           subject: 'Your tattoo appointment is confirmed',
           html: `
-            <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px;background:#000;color:#F5F0E8;">
-              <h2 style="color:#C9A96E;margin-top:0;">Appointment Confirmed</h2>
+            <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px;background:#62b2e8;color:#0b0b0c;">
+              <h2 style="color:#0b0b0c;margin-top:0;">Appointment Confirmed</h2>
               <p>Your deposit was received and your slot is secured.</p>
               <p><strong>Date:</strong> ${dateStr}</p>
               <p><strong>Placement:</strong> ${session.placement}</p>
               <p><strong>Session:</strong> ${session.id}</p>
-              <p style="color:#6B6560;font-size:13px;margin-top:24px;">
+              <p style="color:#202e39;font-size:13px;margin-top:24px;">
                 Questions? Reply to this email or reach out on Instagram.
               </p>
             </div>`,
@@ -154,8 +154,8 @@ export async function POST(req: Request) {
           to: artistEmail,
           subject: '[Action needed] Manual calendar entry required',
           html: `
-            <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px;background:#000;color:#F5F0E8;">
-              <h2 style="color:#ef4444;margin-top:0;">Calendar sync failed</h2>
+            <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px;background:#62b2e8;color:#0b0b0c;">
+              <h2 style="color:#780814;margin-top:0;">Calendar sync failed</h2>
               <p>The booking for session <strong>${sessionId}</strong> could not be written to Google Calendar after 3 attempts.</p>
               <p>Please add the appointment manually to avoid double-booking.</p>
             </div>`,

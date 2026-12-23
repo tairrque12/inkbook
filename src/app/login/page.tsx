@@ -18,7 +18,7 @@ export default function LoginPage() {
           <p className="text-xs text-graphite mb-4">
             Welcome back
           </p>
-          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-2">
+          <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-2">
             Sign in to your account.
           </h1>
           <p className="text-graphite text-[15px] mb-8 leading-relaxed">

@@ -3,15 +3,16 @@
 @tailwind utilities;
 
 :root {
-  --paper: 255 255 255;
-  --sheet: 243 243 243;
-  --ink: 0 0 0;
-  --graphite: 89 89 89;
-  --line: 212 212 212;
-  --stencil: 0 0 0;
+  --paper: 98 178 232;
+  --sheet: 255 255 255;
+  --ink: 11 11 12;
+  --graphite: 32 46 57;
+  --line: 62 140 193;
+  --sun: 255 225 74;
+  --stencil: 11 11 12;
   --stencil-deep: 64 64 64;
-  --open: 0 0 0;
-  --alarm: 176 32 44;
+  --open: 11 11 12;
+  --alarm: 120 8 20;
 }
 
 @layer base {
@@ -44,7 +45,7 @@
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
-    background: rgb(var(--paper));
+    background: rgb(var(--sheet));
     color: rgb(var(--ink));
     border: 1px solid rgb(var(--ink) / 0.45);
     border-radius: 0;
@@ -81,10 +82,10 @@
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-5 text-center text-[15px] font-bold leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-45;
   }
   .btn-primary {
-    @apply bg-stencil text-white hover:bg-stencil-deep;
+    @apply bg-sun text-ink hover:bg-ink hover:text-white;
   }
   .btn-line {
-    @apply border-2 border-ink bg-paper text-ink hover:bg-ink hover:text-white;
+    @apply border-2 border-ink bg-sheet text-ink hover:bg-ink hover:text-white;
   }
   .btn-quiet {
     @apply px-3 text-ink underline decoration-2 underline-offset-4 hover:no-underline;
@@ -130,9 +131,19 @@ div:has(> input[type="range"].opacity-0:focus-visible) {
   outline-offset: 3px;
 }
 
-/* One family, two voices: extra-wide black for headlines, normal width for text. */
+/* Poster type: tall, black and packed tight. */
 .font-display {
-  font-stretch: 125%;
   font-weight: 900 !important;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.012em;
+  text-transform: uppercase;
+}
+
+/* A sleeve steps forward when you reach for it. */
+.sleeve img {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: translateY(var(--drop));
+}
+.sleeve:hover img,
+.sleeve:focus-visible img {
+  transform: translateY(calc(var(--drop) - 5%));
 }

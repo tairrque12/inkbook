@@ -148,7 +148,7 @@ export function MultiMonthCalendar({
                     onClick={() => setActiveIndex(i)}
                     className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-xs font-semibold transition-colors ${
                       activeTab
-                        ? "border-stencil bg-stencil/10 text-ink"
+                        ? "border-stencil bg-sun text-ink"
                         : has
                           ? "border-line bg-sheet text-ink"
                           : "border-line bg-sheet text-graphite"
@@ -208,7 +208,7 @@ export function MultiMonthCalendar({
                       className={`relative flex h-11 flex-col items-center justify-center rounded-md text-[15px] font-bold ${
                         isSelected
                           ? "bg-stencil text-white"
-                          : "border-[1.5px] border-stencil bg-sheet text-stencil"
+                          : "border-[1.5px] border-stencil bg-sun text-ink"
                       }`}
                     >
                       {day}
@@ -245,7 +245,7 @@ export function MultiMonthCalendar({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-stencil bg-sheet"
+                    className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-stencil bg-sun"
                     aria-hidden
                   />
                   Open slot

@@ -109,7 +109,7 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
 
       <main className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-semibold leading-[0.9]">{profile.name || name}</h1>
+          <h1 className="font-display text-[clamp(4.4rem,10vw,8rem)] leading-[0.92]">{profile.name || name}</h1>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={copyLink} className="btn btn-line">
               {copied ? "Copied" : `Copy ink-book.com/${slug}`}

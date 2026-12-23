@@ -25,7 +25,7 @@ export function ProWaitlistCard() {
   return (
     <div className="border border-line bg-sheet p-8 flex flex-col gap-6 relative hover:border-stencil/40 transition-colors rounded-sm">
       <div className="absolute top-5 right-5">
-        <span className="text-xs bg-stencil/10 text-stencil px-3 py-1.5 border border-stencil/30">
+        <span className="text-xs bg-sun text-stencil px-3 py-1.5 border border-stencil/30">
           Coming Soon
         </span>
       </div>

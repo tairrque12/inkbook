@@ -581,7 +581,7 @@ export function BookingDrawer({
               <p className="text-xs font-semibold text-stencil">
                 {submitState === "success" ? null : stepMeta.kicker}
               </p>
-              <h2 id={titleId} className="font-display text-[22px] font-semibold leading-none text-ink">
+              <h2 id={titleId} className="font-display text-[36px] font-semibold leading-[0.92] text-ink">
                 {submitState === "success" ? "Request sent" : stepMeta.title}
               </h2>
             </div>
@@ -776,7 +776,7 @@ export function BookingDrawer({
                               }}
                               className={`relative flex min-h-[92px] flex-col justify-between rounded-md border px-3 py-2.5 text-left ${
                                 on
-                                  ? "border-[1.5px] border-stencil bg-stencil/10"
+                                  ? "border-[1.5px] border-stencil bg-sun"
                                   : "border-ink/25 bg-sheet"
                               }`}
                             >

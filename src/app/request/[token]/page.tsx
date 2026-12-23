@@ -41,7 +41,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
         <RequestRoomView token={token} initialRoom={room} />
       ) : (
         <main className="mx-auto max-w-[1120px] px-4 py-16 sm:px-8">
-          <h1 className="font-display text-5xl font-semibold leading-[0.9]">
+          <h1 className="font-display text-7xl sm:text-8xl font-semibold leading-[0.9]">
             {failed ? "That didn't load" : "This link doesn't match a request"}
           </h1>
           <p className="mt-5 max-w-[52ch] text-lg text-graphite">

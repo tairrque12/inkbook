@@ -83,18 +83,18 @@ function successPage(): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Calendar Connected — inkbook</title>
   <style>
-    body{background:#000;color:#F5F0E8;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+    body{background:#62b2e8;color:#0b0b0c;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
     .card{text-align:center;max-width:420px;padding:2.5rem}
-    h1{color:#C9A96E;font-weight:300;font-size:2rem;margin:0 0 .75rem}
-    p{color:#6B6560;font-size:.95rem;margin:0}
+    h1{color:#0b0b0c;font-weight:800;font-size:2rem;margin:0 0 .75rem}
+    p{color:#202e39;font-size:.95rem;margin:0}
     svg{display:block;margin:0 auto 1.5rem}
   </style>
 </head>
 <body>
   <div class="card">
     <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-      <circle cx="26" cy="26" r="25" stroke="#22c55e" stroke-width="2"/>
-      <path d="M15 26l8 8 14-14" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="26" cy="26" r="25" stroke="#0b0b0c" stroke-width="2"/>
+      <path d="M15 26l8 8 14-14" stroke="#0b0b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <h1>Calendar connected successfully.</h1>
     <p>Google Calendar is now linked to your inkbook profile. You can close this window.</p>
@@ -111,10 +111,10 @@ function errorPage(message: (typeof ERROR_COPY)[keyof typeof ERROR_COPY]): strin
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Connection Failed — inkbook</title>
   <style>
-    body{background:#000;color:#F5F0E8;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+    body{background:#62b2e8;color:#0b0b0c;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
     .card{text-align:center;max-width:420px;padding:2.5rem}
-    h1{color:#ef4444;font-weight:300;font-size:1.75rem;margin:0 0 .75rem}
-    p{color:#6B6560;font-size:.875rem;margin:0}
+    h1{color:#780814;font-weight:800;font-size:1.75rem;margin:0 0 .75rem}
+    p{color:#202e39;font-size:.875rem;margin:0}
   </style>
 </head>
 <body>
