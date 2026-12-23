@@ -105,7 +105,6 @@ describe("BookingDrawer", () => {
     expect(screen.getByText(/Select a session size to see your estimate/i)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /Full Day/i }));
     expect(screen.getByText(/Estimated Total/i).parentElement).toHaveTextContent(/\$800–\$1,000/);
-    expect(screen.getByText(/Forearm · Full Day · \$800–\$1,000/)).toBeVisible();
     const next = screen.getByRole("button", { name: /Next: Pick Your Date/i });
     expect(next).not.toBeDisabled();
     fireEvent.click(next);

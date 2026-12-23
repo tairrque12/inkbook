@@ -38,7 +38,7 @@ describe("PricingDeposits", () => {
     expect(screen.getByText(/\$800–\$1,000\/ea|\$800–1,000\/ea/)).toBeVisible();
     expect(screen.getByTestId("deposit-trust-box")).toHaveTextContent("No charge today");
     expect(screen.getByTestId("deposit-trust-box")).toHaveTextContent(
-      /Miguel sends a secure Stripe deposit link/
+      /Miguel sends a deposit link only after approving/
     );
   });
 

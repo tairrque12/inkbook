@@ -21,7 +21,7 @@ export function UserNav() {
   if (loading) {
     return (
       <div className="h-11 w-11 flex items-center justify-center">
-        <div className="w-5 h-5 border border-bone/20 rounded-full" />
+        <div className="w-5 h-5 border border-ink/20 rounded-full" />
       </div>
     );
   }
@@ -30,7 +30,7 @@ export function UserNav() {
     return (
       <Link
         href={`/dashboard/${slug}`}
-        className="h-11 w-11 flex items-center justify-center border border-hairline text-bone hover:border-champagne hover:text-champagne transition-colors rounded-full"
+        className="h-11 w-11 flex items-center justify-center border border-line text-ink hover:border-stencil hover:text-stencil transition-colors rounded-md"
         title="Dashboard"
         aria-label="Dashboard"
       >
@@ -54,7 +54,7 @@ export function UserNav() {
   return (
     <Link
       href="/login"
-      className="inline-flex items-center justify-center min-h-11 px-3 sm:px-5 border border-stone/50 text-bone text-[13px] sm:text-sm font-medium hover:border-champagne hover:text-champagne transition-colors rounded-full whitespace-nowrap"
+      className="inline-flex items-center justify-center min-h-11 px-3 sm:px-5 border border-ink/25 text-ink text-[13px] sm:text-sm font-medium hover:border-stencil hover:text-stencil transition-colors rounded-md whitespace-nowrap"
     >
       Sign in
     </Link>

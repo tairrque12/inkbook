@@ -43,7 +43,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-8">
       {/* Location */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           City / Location
         </label>
         <input
@@ -57,7 +57,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
 
       {/* Bio */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           About you
         </label>
         <textarea
@@ -72,7 +72,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
 
       {/* Instagram */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-2">
+        <label className="field-label">
           Instagram handle
         </label>
         <input
@@ -85,7 +85,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
 
       {/* Styles */}
       <div>
-        <label className="block text-[10px] tracking-widest uppercase text-muted mb-3">
+        <label className="block text-xs text-graphite mb-3">
           Tattoo styles <span className="normal-case">(pick all that apply)</span>
         </label>
         <div className="flex flex-wrap gap-2">
@@ -96,10 +96,10 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
                 key={style}
                 type="button"
                 onClick={() => toggleStyle(style)}
-                className={`px-3 py-1.5 text-xs tracking-wide border transition-colors ${
+                className={`px-3 py-1.5 text-xs border transition-colors ${
                   selected
-                    ? "border-gold text-gold bg-gold/10"
-                    : "border-border text-muted hover:border-cream/40 hover:text-cream"
+                    ? "border-stencil text-stencil bg-stencil/10"
+                    : "border-line text-graphite hover:border-ink/40 hover:text-ink"
                 }`}
               >
                 {style}
@@ -109,11 +109,11 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
         </div>
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <p className="text-alarm text-sm">{error}</p>}
 
       <button
         type="submit"
-        className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors"
+        className="btn btn-primary"
       >
         Continue →
       </button>

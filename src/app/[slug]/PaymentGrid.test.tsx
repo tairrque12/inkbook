@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { PaymentGrid } from "./PaymentGrid";
 
 describe("PaymentGrid", () => {
-  it("describes the payment methods currently offered via Stripe", () => {
-    render(<PaymentGrid />);
-    expect(screen.getByText(/Deposits accepted via Stripe/)).toHaveTextContent("all major cards, Apple Pay, Google Pay, and Cash App Pay");
-  });
-
-  it("explains that the deposit link follows artist approval", () => {
-    render(<PaymentGrid />);
-    expect(screen.getByText(/After your consultation is approved/)).toHaveTextContent("secure Stripe link");
+  it("says the artist takes the deposit, and claims no processor we don't run", () => {
+    const { container } = render(<PaymentGrid artistName="Miguel" />);
+    expect(container).toHaveTextContent(/Miguel/);
+    expect(container).toHaveTextContent(/deposit/i);
+    expect(container).not.toHaveTextContent(/Stripe|Apple Pay|Google Pay/i);
   });
 });

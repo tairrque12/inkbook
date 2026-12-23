@@ -111,7 +111,7 @@ describe("PieceSheet", () => {
     );
     const img = container.querySelector("img");
     expect(img?.className ?? "").toMatch(/object-contain/);
-    expect(container.innerHTML).toMatch(/bg-\[#0A0A0B\]/);
+    expect(container.innerHTML).toMatch(/bg-sheet/);
   });
 
   it("spans Deposit across row 2 when Placement is absent (3-card grid)", () => {
@@ -205,16 +205,16 @@ describe("PieceSheet", () => {
 
     const dialog = screen.getByRole("dialog");
     const closeBtn = screen.getByRole("button", { name: /close piece viewer/i });
-    const bookBtn = screen.getByRole("button", { name: /book a piece like this/i });
+    const lastBtn = screen.getByRole("button", { name: /save ref/i });
     expect(closeBtn).toHaveFocus();
 
-    bookBtn.focus();
+    lastBtn.focus();
     fireEvent.keyDown(dialog, { key: "Tab" });
     expect(closeBtn).toHaveFocus();
 
     closeBtn.focus();
     fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
-    expect(bookBtn).toHaveFocus();
+    expect(lastBtn).toHaveFocus();
 
     unmount();
     expect(opener).toHaveFocus();

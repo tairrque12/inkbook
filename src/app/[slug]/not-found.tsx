@@ -1,16 +1,20 @@
 import Link from "next/link";
+import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export default function NotFound() {
   return (
-    <main className="min-h-screen bg-black flex flex-col items-center justify-center gap-6 px-6">
-      <p className="text-xs tracking-[0.2em] uppercase text-muted">404</p>
-      <h1 className="text-4xl font-light text-cream">Artist not found</h1>
-      <Link
-        href="/miguel"
-        className="h-11 px-6 border border-cream text-cream text-xs tracking-widest uppercase hover:bg-cream hover:text-black transition-colors flex items-center"
-      >
-        View Miguel&apos;s profile
-      </Link>
-    </main>
+    <div className="flex min-h-screen flex-col">
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-20 sm:px-8 sm:py-32">
+        <h1 className="font-display text-[clamp(3.4rem,9vw,8rem)] font-semibold leading-[0.88]">Artist not found</h1>
+        <p className="mt-5 max-w-[44ch] text-lg text-graphite">
+          Nobody has this page. Check the spelling, or see who&apos;s taking bookings.
+        </p>
+        <Link href="/artists" className="btn btn-primary mt-8">
+          Find an artist
+        </Link>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

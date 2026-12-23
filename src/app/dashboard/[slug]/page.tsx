@@ -2,20 +2,20 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { verifySessionToken } from "@/lib/admin-auth";
+import type { PortfolioItem } from "@/lib/mock-artists";
 import { DashboardClient } from "./DashboardClient";
 
 const SESSION_COOKIE = "inkbook-session";
-
-interface PortfolioItem {
-  id: string;
-  imageUrl: string;
-}
 
 interface ArtistRow {
   id: string;
   slug: string;
   name: string;
   plan: string | null;
+  location: string | null;
+  bio: string | null;
+  instagram: string | null;
+  styles: string[] | null;
   pricing: PricingTier[] | null;
   available_dates: string[] | null;
   portfolio: PortfolioItem[] | null;
@@ -52,7 +52,7 @@ export default async function DashboardPage({
   const db = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: artist } = await db
     .from("artists")
-    .select("id, slug, name, plan, pricing, available_dates, portfolio")
+    .select("id, slug, name, plan, location, bio, instagram, styles, pricing, available_dates, portfolio")
     .eq("slug", slug)
     .single<ArtistRow>();
 
@@ -66,6 +66,13 @@ export default async function DashboardPage({
       initialPricing={artist.pricing ?? []}
       initialAvailableDates={artist.available_dates ?? []}
       initialPortfolio={artist.portfolio ?? []}
+      initialProfile={{
+        name: artist.name,
+        location: artist.location ?? "",
+        bio: artist.bio ?? "",
+        instagram: artist.instagram ?? "",
+        styles: artist.styles ?? [],
+      }}
     />
   );
 }

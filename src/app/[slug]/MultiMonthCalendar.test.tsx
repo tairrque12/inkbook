@@ -32,8 +32,8 @@ describe("MultiMonthCalendar", () => {
     expect(screen.getByText("Open slot")).toBeVisible();
     expect(screen.getByText("Booked / Closed")).toBeVisible();
     const selected = screen.getByRole("button", { name: /2026-12-22, selected/i });
-    expect(selected.className).toMatch(/bg-\[#D4AF6A\]/);
-    expect(selected.className).toMatch(/text-\[#0A0A0B\]/);
+    expect(selected.className).toMatch(/bg-stencil/);
+    expect(selected.className).toMatch(/text-white/);
   });
 
   it("selects an open date and switches month tabs", () => {

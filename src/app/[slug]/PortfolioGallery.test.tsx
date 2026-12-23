@@ -26,8 +26,8 @@ const pieces: PortfolioItem[] = [
 describe("PortfolioGallery", () => {
   it("shows a 2-column work grid without per-piece prices", () => {
     render(<PortfolioGallery items={pieces} onInspect={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: "Selected Work" })).toBeVisible();
-    expect(screen.getByText(/Tap to inspect or book similar/i)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Selected work" })).toBeVisible();
+    expect(screen.getByText(/Tap a piece to see its stencil/i)).toBeVisible();
     expect(screen.getByText("Portrait Study")).toBeVisible();
     expect(screen.getByText(/Forearm · Realism/)).toBeVisible();
     expect(screen.getByText("Florals")).toBeVisible();

@@ -2,10 +2,7 @@
 
 import { useState, useRef } from "react";
 
-interface PortfolioItem {
-  id: string;
-  imageUrl: string;
-}
+import type { PortfolioItem } from "@/lib/mock-artists";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const MAX_IMAGES = 15;
@@ -13,9 +10,11 @@ const MAX_IMAGES = 15;
 export function PortfolioEditor({
   slug,
   initialItems,
+  onChange,
 }: {
   slug: string;
   initialItems: PortfolioItem[];
+  onChange?: (items: PortfolioItem[]) => void;
 }) {
   const [items, setItems] = useState<PortfolioItem[]>(initialItems);
   const [uploading, setUploading] = useState(false);
@@ -75,58 +74,88 @@ export function PortfolioEditor({
   }
 
   async function savePortfolio(portfolio: PortfolioItem[]) {
+    setError("");
     try {
-      await fetch(`/api/artists/${slug}`, {
+      const res = await fetch(`/api/artists/${slug}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ portfolio }),
       });
+      if (!res.ok) throw new Error();
+      onChange?.(portfolio);
     } catch {
-      setError("Failed to save changes. Please try again.");
+      setError("Your last change didn't save. Please try again.");
     }
+  }
+
+  function edit(id: string, field: "title" | "placement" | "style", value: string) {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
+  }
+
+  async function makeCover(id: string) {
+    const updated = items.map((i) => ({ ...i, featured: i.id === id }));
+    setItems(updated);
+    await savePortfolio(updated);
   }
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-cream text-lg font-light mb-1">Portfolio</h2>
-        <p className="text-muted text-sm">
+        <h2 className="text-ink text-xl font-semibold mb-1">Portfolio</h2>
+        <p className="text-graphite text-sm">
           {items.length === 0
             ? "No photos yet. Upload your work to show clients what you do."
-            : `${items.length} photo${items.length !== 1 ? "s" : ""} · visible on your profile`}
+            : `${items.length} photo${items.length !== 1 ? "s" : ""}, visible on your profile. Captions save as you go.`}
         </p>
       </div>
 
       {/* Grid */}
       {items.length > 0 && (
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-          {items.map((item) => (
-            <div key={item.id} className="relative aspect-square group">
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item, i) => (
+            <li key={item.id} className="rounded-md border border-line bg-sheet p-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.imageUrl}
-                alt="Portfolio"
-                className="w-full h-full object-cover rounded"
-              />
-              <button
-                type="button"
-                onClick={() => removeItem(item.id)}
-                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded"
-              >
-                <span className="text-red-400 text-xs tracking-widest uppercase">Remove</span>
-              </button>
-            </div>
+              <img src={item.imageUrl} alt={item.title || `Photo ${i + 1}`} className="aspect-[4/5] w-full rounded-md object-cover" />
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["title", "What it is", "col-span-2"],
+                    ["placement", "Placement", ""],
+                    ["style", "Style", ""],
+                  ] as const
+                ).map(([field, label, span]) => (
+                  <input
+                    key={field}
+                    className={span}
+                    aria-label={`${label}, photo ${i + 1}`}
+                    placeholder={label}
+                    maxLength={60}
+                    value={item[field] ?? ""}
+                    onChange={(e) => edit(item.id, field, e.target.value)}
+                    onBlur={() => savePortfolio(items)}
+                  />
+                ))}
+              </div>
+              <div className="mt-1 flex justify-between">
+                <button type="button" disabled={item.featured} onClick={() => makeCover(item.id)} className="btn btn-quiet -ml-2 text-sm">
+                  {item.featured ? "Cover photo" : "Use as cover"}
+                </button>
+                <button type="button" onClick={() => removeItem(item.id)} className="btn -mr-2 px-3 text-sm text-alarm hover:underline">
+                  Remove
+                </button>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {/* Upload area */}
       {items.length < MAX_IMAGES && (
         <label
-          className={`flex items-center justify-center gap-2 h-12 px-4 border border-dashed border-border rounded cursor-pointer text-sm transition-colors ${
+          className={`flex items-center justify-center gap-2 h-12 px-4 border border-dashed border-line rounded cursor-pointer text-sm transition-colors ${
             uploading
-              ? "text-muted pointer-events-none"
-              : "text-muted hover:border-cream/40 hover:text-cream"
+              ? "text-graphite pointer-events-none"
+              : "text-graphite hover:border-ink/40 hover:text-ink"
           }`}
         >
           {uploading ? (
@@ -151,11 +180,11 @@ export function PortfolioEditor({
         </label>
       )}
 
-      <p className="text-[#444] text-xs">
+      <p className="text-graphite text-xs">
         Up to {MAX_IMAGES} photos · JPEG, PNG, or WebP · 8MB max each
       </p>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <p className="text-alarm text-sm">{error}</p>}
     </div>
   );
 }

@@ -17,6 +17,11 @@ import {
   captureArtistProfileViewed,
   captureBookingRequestStarted,
 } from "@/lib/posthog";
+import { instagramHandle } from "@/lib/homepage-availability";
+import { readyStencil } from "@/lib/stencil";
+import { Wordmark } from "../SiteChrome";
+import { StencilReveal } from "../StencilReveal";
+import { TryItOn } from "../TryItOn";
 import { BookingDrawer, type BookingDrawerStep } from "./BookingDrawer";
 
 type ProfileTab = "work" | "calendar" | "about";
@@ -53,7 +58,7 @@ function ShareButton({ artistName }: { artistName: string }) {
       type="button"
       onClick={share}
       aria-label={`Share ${artistName}'s profile`}
-      className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#756F66] bg-[#1B1B1F] text-bone"
+      className="relative inline-flex h-11 w-11 items-center justify-center rounded-md border border-ink/25 bg-sheet text-ink hover:border-stencil hover:text-stencil"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden>
         <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" strokeLinecap="round" strokeLinejoin="round" />
@@ -61,7 +66,7 @@ function ShareButton({ artistName }: { artistName: string }) {
         <line x1="12" y1="2" x2="12" y2="15" strokeLinecap="round" />
       </svg>
       {copied && (
-        <span className="absolute -bottom-8 right-0 rounded-full bg-elevated px-2 py-1 text-[11px] font-semibold text-bone shadow-lg">
+        <span className="absolute -bottom-8 right-0 rounded-full bg-sheet px-2 py-1 text-xs font-semibold text-ink shadow-lg">
           Copied
         </span>
       )}
@@ -73,10 +78,10 @@ function HeroMonogram({ name }: { name: string }) {
   const initial = name.trim().charAt(0).toUpperCase() || "A";
   return (
     <div
-      className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#1B1B1F] to-canvas"
+      className="flex h-full w-full items-center justify-center bg-sheet"
       aria-hidden
     >
-      <span className="font-serif text-7xl text-bone/80">{initial}</span>
+      <span className="font-display text-[14rem] font-semibold leading-none text-stencil">{initial}</span>
     </div>
   );
 }
@@ -90,6 +95,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const [selectedTier, setSelectedTier] = useState<PricingTier | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState<BookingOpenState | null>(null);
+  const [tryOn, setTryOn] = useState<PortfolioItem | null>(null);
+  const [preview, setPreview] = useState<File | null>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const bookTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -113,10 +120,12 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     upcoming.length > 0
       ? `${upcoming.length} open date${upcoming.length === 1 ? "" : "s"}`
       : null;
+  const instagram = instagramHandle(artist.instagram);
   const city = formatCityDisplay(artist.location);
-  const styleLine = artist.styles.slice(0, 2).join(" & ");
+  const styleLine = artist.styles.slice(0, 3).join(", ");
   const subtitle = [city, styleLine].filter(Boolean).join(" · ");
-  const featured = artist.portfolio[0];
+  const featured = artist.portfolio.find((item) => item.featured) ?? artist.portfolio[0];
+  const featuredStencil = featured ? readyStencil(featured.imageUrl) : null;
   const sheetOpen = sheetIndex !== null && artist.portfolio.length > 0;
   const showHero = tab === "work";
 
@@ -167,7 +176,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     });
   }
 
-  function bookSimilar(item: PortfolioItem) {
+  function bookSimilar(item: PortfolioItem, image: File | null = null) {
+    setPreview(image);
     setPinnedReference(item);
     toggleSavePersist(item.id);
     const tier = matchPieceTier(item, artist.pricing);
@@ -185,102 +195,98 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     openBooking({ step: 1 });
   }
 
-  // Clear selection if the date disappears from live availability
-  useEffect(() => {
-    if (selectedDate && upcoming.length > 0 && !upcoming.includes(selectedDate)) {
-      // Keep preferred date even if not in open set (user may request flexible)
-    }
-  }, [selectedDate, upcoming]);
-
   return (
-    <main id="top" className="artist-storefront min-h-screen bg-canvas text-bone">
-      <div className="mx-auto w-full max-w-[720px] md:max-w-4xl">
-        <header
-          data-testid="profile-topbar"
-          className="relative z-10 flex h-[54px] items-center justify-between border-b border-bone/10 px-4"
-        >
-          <Link
-            href="/"
-            className="inline-flex min-h-11 min-w-11 items-center font-serif text-xl font-medium tracking-tight text-bone"
-            aria-label="inkbook"
-          >
-            ink<span className="text-champagne">book</span>
-          </Link>
+    <main id="top" className="artist-storefront min-h-screen bg-paper text-ink">
+      <header
+        data-testid="profile-topbar"
+        className="border-b border-line"
+      >
+        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between px-4 sm:px-8">
+          <Wordmark />
           <ShareButton artistName={artist.name} />
-        </header>
+        </div>
+      </header>
 
+      <div className="mx-auto w-full max-w-[1320px] sm:px-4">
         {showHero ? (
-          <section className="relative md:grid md:grid-cols-[360px_minmax(0,1fr)] md:items-center md:gap-10 md:px-4 md:py-8">
+          <section className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-14 lg:px-4 lg:pt-10">
+            <div className="px-4 pb-6 pt-7 lg:flex lg:flex-col lg:justify-center lg:px-0 lg:py-0">
+              <h1 className="font-display text-[clamp(5rem,14vw,10.5rem)] font-semibold leading-[0.85] text-ink">
+                {artist.name}
+              </h1>
+              {subtitle && <p className="mt-9 text-[17px] text-ink">{subtitle}</p>}
+              {artist.bio && (
+                <p className="mt-4 hidden max-w-[52ch] text-[17px] leading-relaxed text-graphite lg:block">
+                  {artist.bio}
+                </p>
+              )}
+              {pill && (
+                <p className="mt-4 inline-flex items-center gap-2 text-[15px] font-semibold text-open">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-open" aria-hidden />
+                  {pill}
+                </p>
+              )}
+              {upcoming.length > 0 && (
+                <ul className="mt-6 hidden flex-wrap gap-2 lg:flex" aria-label="Next open dates">
+                  {upcoming.slice(0, 5).map((date) => (
+                    <li key={date}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(date);
+                          openBooking({ step: 1 });
+                        }}
+                        className="btn btn-line"
+                      >
+                        {formatNextOpenDate(date)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div
               data-testid="profile-hero-frame"
-              className="relative aspect-[4/5] w-full overflow-hidden bg-canvas sm:aspect-[4/4.4] md:aspect-[4/5] md:w-[360px] md:max-h-[450px] md:rounded-sm"
+              className="relative aspect-[4/5] w-full overflow-hidden bg-sheet sm:rounded-md lg:max-h-[calc(100dvh-250px)] lg:min-h-[420px]"
             >
-              {featured ? (
+              {featured && featuredStencil ? (
+                <StencilReveal
+                  photo={featured.imageUrl}
+                  stencil={featuredStencil}
+                  alt={`Tattoo work by ${artist.name}`}
+                  priority
+                  sizes="(max-width: 1023px) 100vw, 460px"
+                  position="55% 45%"
+                  className="absolute inset-0"
+                />
+              ) : featured ? (
                 <Image
                   src={featured.imageUrl}
                   alt={`Tattoo work by ${artist.name}`}
                   fill
                   priority
-                  sizes="(max-width: 767px) 100vw, 360px"
-                  className="object-cover object-[center_22%]"
+                  sizes="(max-width: 1023px) 100vw, 460px"
+                  className="object-cover"
                 />
               ) : (
                 <HeroMonogram name={artist.name} />
-              )}
-              <div
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/10 via-canvas/5 to-canvas md:hidden"
-                aria-hidden
-              />
-            </div>
-            <div className="absolute inset-x-4 bottom-4 md:static md:inset-auto">
-              {pill && (
-                <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-champagne/55 bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-bone">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ADE80]" aria-hidden />
-                  {pill}
-                </div>
-              )}
-              <h1 className="font-serif text-[clamp(2.4rem,8vw,3.4rem)] font-medium leading-[1.02] tracking-tight text-bone">
-                {artist.name}
-              </h1>
-              {subtitle && <p className="mt-1 text-[13.5px] font-medium text-[#D9D4CB]">{subtitle}</p>}
-              {artist.bio && (
-                <p className="mt-4 hidden max-w-md text-sm leading-relaxed text-stone md:block">
-                  {artist.bio}
-                </p>
               )}
             </div>
           </section>
         ) : (
           <div
             data-testid="profile-mini-header"
-            className="flex items-center justify-between gap-3 bg-canvas px-4 py-3"
+            className="flex items-end justify-between gap-3 px-4 pb-4 pt-6"
           >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border-[1.5px] border-champagne bg-[#1B1B1F]">
-                {featured ? (
-                  <Image
-                    src={featured.imageUrl}
-                    alt=""
-                    fill
-                    sizes="44px"
-                    className="object-cover object-[center_20%]"
-                  />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center font-serif text-lg text-bone">
-                    {artist.name.trim().charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-serif text-xl font-medium leading-tight text-bone">
-                  {artist.name}
-                </p>
-                {subtitle && <p className="truncate text-xs text-stone">{subtitle}</p>}
-              </div>
+            <div className="min-w-0">
+              <p className="truncate font-display text-5xl font-semibold leading-none text-ink">
+                {artist.name}
+              </p>
+              {subtitle && <p className="mt-1.5 truncate text-sm text-graphite">{subtitle}</p>}
             </div>
             {openCountLabel && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-champagne/45 bg-elevated px-2.5 py-1.5 text-[11px] font-semibold text-bone">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#4ADE80]" aria-hidden />
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-open">
+                <span className="h-2 w-2 rounded-full bg-open" aria-hidden />
                 {openCountLabel}
               </span>
             )}
@@ -290,7 +296,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         <div
           role="tablist"
           aria-label="Profile sections"
-          className="grid grid-cols-[1fr_1.35fr_0.85fr] border-b border-bone/10 px-3"
+          className="flex gap-6 overflow-x-auto border-b border-line px-4 lg:mt-8"
         >
           {(
             [
@@ -307,20 +313,20 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`relative flex min-h-12 items-center justify-center whitespace-nowrap px-1 text-[13px] font-semibold ${
-                tab === t.id ? "text-bone" : "text-stone"
+              className={`relative flex min-h-12 items-center justify-center whitespace-nowrap text-[15px] font-semibold ${
+                tab === t.id ? "text-ink" : "text-graphite"
               }`}
             >
               {t.label}
               {tab === t.id && (
-                <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-t-sm bg-champagne" aria-hidden />
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-stencil" aria-hidden />
               )}
             </button>
           ))}
         </div>
 
         {/* Generous bottom padding so content clears the floating dock */}
-        <div className="px-4 pb-32 pt-4">
+        <div className="px-4 pb-24 pt-6">
           <div
             role="tabpanel"
             id="panel-work"
@@ -341,8 +347,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             id="panel-calendar"
             aria-labelledby="tab-calendar"
             hidden={tab !== "calendar"}
-            className="flex flex-col gap-4"
           >
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
             <MultiMonthCalendar
               artistName={artist.name}
               location={artist.location}
@@ -363,6 +369,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               }
               onSelectTier={selectTier}
             />
+            </div>
           </div>
 
           <div
@@ -371,48 +378,48 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             aria-labelledby="tab-about"
             hidden={tab !== "about"}
           >
-            <section id="about" className="space-y-5">
-              <h2 className="font-serif text-3xl text-bone">Meet {artist.name}</h2>
-              {artist.bio && <p className="text-base leading-relaxed text-[#D2C9B9]">{artist.bio}</p>}
-              {city && <p className="text-sm text-champagne">{city}</p>}
+            <section id="about" className="max-w-[68ch] space-y-5">
+              <h2 className="font-display text-5xl font-semibold leading-none text-ink">Meet {artist.name}</h2>
+              {artist.bio && <p className="text-[17px] leading-relaxed text-ink">{artist.bio}</p>}
+              {city && <p className="text-sm text-stencil">{city}</p>}
               {artist.styles.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {artist.styles.map((style) => (
                     <span
                       key={style}
-                      className="rounded-full border border-bone/15 px-3 py-2 text-xs text-stone"
+                      className="rounded-md border border-line bg-sheet px-3 py-2 text-sm text-ink"
                     >
                       {style}
                     </span>
                   ))}
                 </div>
               )}
-              {artist.instagram && (
+              {instagram && (
                 <a
-                  href={artist.instagram}
+                  href={`https://www.instagram.com/${encodeURIComponent(instagram.slice(1))}/`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center text-sm text-champagne hover:text-champagne-hover"
+                  className="inline-flex min-h-11 items-center text-sm text-stencil hover:text-stencil-deep"
                 >
-                  Instagram ↗
+                  {instagram} on Instagram
                 </a>
               )}
-              {artist.slug === "miguel" && <PaymentGrid />}
+              <PaymentGrid artistName={artist.name} />
             </section>
           </div>
         </div>
       </div>
 
       <div
-        className="artist-dock fixed inset-x-0 bottom-0 z-40 border-t border-champagne/25 bg-[rgba(12,12,14,0.96)] px-4 pt-3 backdrop-blur-md"
+        className="artist-dock fixed inset-x-0 bottom-0 z-40 border-t border-line bg-sheet px-4 pt-3 sm:px-8"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
       >
-        <div className="mx-auto flex max-w-[720px] items-center justify-between gap-3 md:max-w-4xl">
+        <div className="mx-auto flex max-w-[1256px] items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone">
+            <p className="text-xs font-semibold text-graphite">
               {selectedDate ? "Selected" : "Next open"}
             </p>
-            <p className="truncate text-sm font-semibold text-bone">
+            <p className="truncate text-sm font-semibold text-ink">
               {selectedDate
                 ? `${formatNextOpenDate(selectedDate)} selected`
                 : nextOpen
@@ -424,7 +431,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
             ref={bookTriggerRef}
             type="button"
             onClick={selectedDate ? requestSelectedDate : goToBooking}
-            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-champagne px-5 text-sm font-bold text-canvas"
+            className="btn btn-primary shrink-0"
           >
             {selectedDate ? (
               <>
@@ -448,13 +455,21 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         pricing={artist.pricing}
         savedIds={savedIds}
         onToggleSave={toggleSave}
-        onBookSimilar={bookSimilar}
+        onBookSimilar={(item) => bookSimilar(item)}
+        onTryOn={(item) => {
+          setSheetIndex(null);
+          setTryOn(item);
+        }}
         restoreFocusRef={openerRef}
       />
 
       <BookingDrawer
         open={bookingOpen !== null}
-        onClose={() => setBookingOpen(null)}
+        onClose={() => {
+          setBookingOpen(null);
+          setPreview(null);
+        }}
+        initialImage={preview}
         artistName={artist.name}
         artistSlug={artist.slug}
         location={artist.location}
@@ -482,25 +497,39 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         restoreFocusRef={bookTriggerRef}
       />
 
-      <footer className="border-t border-bone/10 px-4 py-8 pb-32">
-        <div className="mx-auto flex max-w-[720px] flex-col gap-4 md:max-w-4xl md:flex-row md:items-center md:justify-between">
+      {tryOn && (
+        <TryItOn
+          art={[tryOn, ...artist.portfolio.filter((item) => item.id !== tryOn.id && readyStencil(item.imageUrl))].map(
+            (item) => ({ label: item.title || "Portfolio piece", src: item.imageUrl })
+          )}
+          useLabel={`Send this to ${artist.name}`}
+          onClose={() => setTryOn(null)}
+          onUse={(file) => {
+            setTryOn(null);
+            bookSimilar(tryOn, file);
+          }}
+        />
+      )}
+
+      <footer className="border-t border-line px-4 py-8 pb-28 sm:px-8">
+        <div className="mx-auto flex max-w-[1256px] flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <span className="text-lg font-semibold text-bone">{artist.name}</span>
+            <span className="block text-lg font-semibold text-ink">{artist.name}</span>
             <Link
               href="/tattoo-booking-software"
-              className="mt-2 inline-flex min-h-11 items-center text-sm text-stone hover:text-champagne transition-colors"
+              className="inline-flex min-h-11 items-center text-sm text-graphite hover:text-stencil transition-colors"
             >
               Tattoo artist? Claim your free ink-book.com link →
             </Link>
-            <p className="mt-1 text-xs text-stone">
-              © 2026 {artist.name}
+            <p className="mt-1 text-xs text-graphite">
+              © {new Date().getFullYear()} {artist.name}
               {city ? ` · ${city}` : ""}
             </p>
           </div>
           <button
             type="button"
             onClick={goToBooking}
-            className="inline-flex min-h-11 items-center text-xs text-stone hover:text-bone"
+            className="inline-flex min-h-11 items-center text-xs text-graphite hover:text-ink"
           >
             Book a Consultation
           </button>

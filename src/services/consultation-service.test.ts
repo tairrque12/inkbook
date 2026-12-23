@@ -45,10 +45,10 @@ function makeDb(overrides: {
         }),
       }),
       update: vi.fn().mockReturnValue({
-        eq: vi.fn().mockResolvedValue(updateResult),
+        eq: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue(updateResult) }),
       }),
       delete: vi.fn().mockReturnValue({
-        eq: vi.fn().mockResolvedValue(deleteResult),
+        eq: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue(deleteResult) }),
       }),
     }),
   }
@@ -143,18 +143,18 @@ describe('ConsultationService', () => {
     it('calls update on the consultations table with the new status', async () => {
       const db = makeDb()
       const svc = new ConsultationService(db as never)
-      await svc.updateStatus('cons-1', 'approved')
+      await svc.updateStatus('cons-1', 'miguel', 'approved')
       const fromResult = db.from.mock.results[0].value
       expect(fromResult.update).toHaveBeenCalledWith({ status: 'approved' })
     })
 
     it('resolves without error on success', async () => {
-      await expect(service.updateStatus('cons-1', 'approved')).resolves.toBeUndefined()
+      await expect(service.updateStatus('cons-1', 'miguel', 'approved')).resolves.toBeUndefined()
     })
 
     it('throws when update fails', async () => {
       const svc = new ConsultationService(makeDb({ updateError: { message: 'not found' } }) as never)
-      await expect(svc.updateStatus('cons-1', 'approved')).rejects.toThrow('not found')
+      await expect(svc.updateStatus('cons-1', 'miguel', 'approved')).rejects.toThrow('not found')
     })
   })
 
@@ -162,19 +162,19 @@ describe('ConsultationService', () => {
     it('calls delete on the consultations table with the given id', async () => {
       const db = makeDb()
       const svc = new ConsultationService(db as never)
-      await svc.delete('cons-1')
+      await svc.delete('cons-1', 'miguel')
       const fromResult = db.from.mock.results[0].value
       expect(fromResult.delete).toHaveBeenCalled()
       expect(fromResult.delete().eq).toHaveBeenCalledWith('id', 'cons-1')
     })
 
     it('resolves without error on success', async () => {
-      await expect(service.delete('cons-1')).resolves.toBeUndefined()
+      await expect(service.delete('cons-1', 'miguel')).resolves.toBeUndefined()
     })
 
     it('throws when delete fails', async () => {
       const svc = new ConsultationService(makeDb({ deleteError: { message: 'delete failed' } }) as never)
-      await expect(svc.delete('cons-1')).rejects.toThrow('delete failed')
+      await expect(svc.delete('cons-1', 'miguel')).rejects.toThrow('delete failed')
     })
   })
 })

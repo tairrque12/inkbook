@@ -35,12 +35,12 @@ export function LoginForm({ slug }: { slug: string }) {
   return (
     <div className="flex items-center justify-center min-h-[80vh] px-6">
       <div className="w-full max-w-sm">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#555] mb-3">Admin Access</p>
-        <h1 className="text-3xl font-light text-cream mb-8">Sign in</h1>
+        <h1 className="font-display text-4xl font-semibold text-ink mb-8">Sign in</h1>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label className="block text-xs text-[#555] mb-1.5 uppercase tracking-wider">Password</label>
+            <label htmlFor="admin-password" className="field-label">Password</label>
             <input
+              id="admin-password"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
@@ -49,11 +49,11 @@ export function LoginForm({ slug }: { slug: string }) {
               autoFocus
             />
           </div>
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-alarm text-sm">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="h-14 bg-cream text-black font-semibold text-sm tracking-widest uppercase hover:bg-[#C9A96E] transition-colors disabled:opacity-50"
+            className="btn btn-primary w-full"
           >
             {loading ? 'Signing in…' : 'Sign In'}
           </button>

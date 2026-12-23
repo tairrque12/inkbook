@@ -16,9 +16,11 @@ const TIER_PRESETS = ["Small", "Half Day", "Full Day", "Full Sleeve"];
 export function PricingEditor({
   slug,
   initialTiers,
+  onSaved,
 }: {
   slug: string;
   initialTiers: PricingTier[];
+  onSaved?: (tiers: PricingTier[]) => void;
 }) {
   const [tiers, setTiers] = useState<PricingTier[]>(
     initialTiers.length > 0 ? initialTiers : [{ ...EMPTY_TIER }]
@@ -62,6 +64,7 @@ export function PricingEditor({
         return;
       }
       setSaved(true);
+      onSaved?.(filled);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -70,23 +73,23 @@ export function PricingEditor({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <h2 className="text-cream text-lg font-light mb-1">Pricing</h2>
-        <p className="text-muted text-sm">
+        <h2 className="text-ink text-xl font-semibold mb-1">Pricing</h2>
+        <p className="text-graphite text-sm">
           Define your pricing tiers. These are displayed on your public booking page.
         </p>
       </div>
 
       {tiers.map((tier, i) => (
-        <div key={i} className="border border-border p-5 flex flex-col gap-4">
+        <div key={i} className="rounded-md border border-line bg-sheet p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-gold text-[10px] tracking-widest uppercase">Tier {i + 1}</p>
+            <p className="text-stencil text-xs ">Tier {i + 1}</p>
             {tiers.length > 1 && (
               <button
                 type="button"
                 onClick={() => removeTier(i)}
-                className="text-muted text-xs hover:text-red-400 transition-colors"
+                className="text-graphite text-xs hover:text-alarm transition-colors"
               >
                 Remove
               </button>
@@ -95,7 +98,7 @@ export function PricingEditor({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Tier name *
               </label>
               <input
@@ -106,7 +109,7 @@ export function PricingEditor({
               />
             </div>
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Price *
               </label>
               <input
@@ -120,7 +123,7 @@ export function PricingEditor({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Deposit
               </label>
               <input
@@ -131,7 +134,7 @@ export function PricingEditor({
               />
             </div>
             <div>
-              <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+              <label className="field-label">
                 Time
               </label>
               <input
@@ -144,7 +147,7 @@ export function PricingEditor({
           </div>
 
           <div>
-            <label className="block text-[10px] tracking-widest uppercase text-muted mb-1.5">
+            <label className="field-label">
               Description
             </label>
             <input
@@ -161,20 +164,20 @@ export function PricingEditor({
         <button
           type="button"
           onClick={addTier}
-          className="flex items-center gap-2 text-muted text-xs hover:text-cream transition-colors py-1"
+          className="flex items-center gap-2 text-graphite text-xs hover:text-ink transition-colors py-1"
         >
           <span className="text-base leading-none">+</span> Add another tier
         </button>
       )}
 
-      {error && <p className="text-red-400 text-xs">{error}</p>}
-      {saved && <p className="text-green-400 text-xs">Pricing saved.</p>}
+      {error && <p className="text-alarm text-xs">{error}</p>}
+      {saved && <p className="text-open text-xs">Pricing saved.</p>}
 
       <button
         type="button"
         onClick={handleSave}
         disabled={saving}
-        className="h-12 bg-cream text-black text-[11px] tracking-widest uppercase font-semibold hover:bg-cream/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed self-start px-8"
+        className="btn btn-primary self-start px-8"
       >
         {saving ? "Saving…" : "Save pricing"}
       </button>

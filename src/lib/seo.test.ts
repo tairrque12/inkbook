@@ -59,6 +59,7 @@ describe("seo helpers", () => {
       "/onboarding",
       "/api",
       "/welcome",
+      "/request",
     ]);
   });
 

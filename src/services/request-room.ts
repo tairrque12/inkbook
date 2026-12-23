@@ -30,17 +30,20 @@ export async function loadRequestRoom(db: SupabaseClient, id: string): Promise<R
     getArtistContact(db, c.artistSlug),
     service.messages(id),
   ])
+  const stage = requestStage(c)
+  // The payment link is shared only once they've said yes.
+  const accepted = stage === 'deposit' || stage === 'deposit-sent' || stage === 'booked'
   return {
     artist: { slug: artist.slug, name: artist.name, location: artist.location },
     customerFirstName: c.customerName.trim().split(/\s+/)[0] ?? '',
-    stage: requestStage(c),
+    stage,
     idea: c.tattooIdea,
     placement: c.placement,
     budget: c.budget,
     preferredDate: c.preferredDate,
     references: c.referenceImageUrls.filter((u) => safeHttpsUrl(u) !== null),
     brief: c.brief,
-    offer: c.offer,
+    offer: c.offer && (accepted ? c.offer : { ...c.offer, paymentUrl: '' }),
     createdAt: c.createdAt,
     messages,
   }

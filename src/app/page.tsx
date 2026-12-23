@@ -1,482 +1,274 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getArtist } from "@/lib/mock-artists";
 import { formatCityDisplay } from "@/lib/format-city";
-import {
-  pieceDisplayPlacement,
-  pieceDisplayTitle,
-} from "@/lib/piece-caption";
-import {
-  buildHomepageJsonLd,
-  serializeJsonLd,
-} from "@/lib/structured-data";
+import { buildHomepageJsonLd, serializeJsonLd } from "@/lib/structured-data";
 import { CANONICAL_ORIGIN } from "@/lib/seo";
-import { instagramHandle } from "@/lib/homepage-availability";
-import { SearchArtists } from "./SearchArtists";
-import { UserNav } from "./UserNav";
-import { FeaturedArtistPreview } from "./FeaturedArtistPreview";
-import { PortfolioOpenDatesBar } from "./PortfolioOpenDatesBar";
+import { BodySpotPreview } from "./BodyMap";
 import { ArrowIcon } from "./icons";
+import { PortfolioOpenDatesBar } from "./PortfolioOpenDatesBar";
+import { SearchArtists } from "./SearchArtists";
+import { SiteFooter, SiteHeader } from "./SiteChrome";
+import { StencilReveal } from "./StencilReveal";
 
 export const metadata: Metadata = {
-  title: "inkbook — Book real tattoo artists. Artists, get booked.",
+  title: "inkbook: book a tattoo artist without the DMs",
   description:
-    "Search by city, style, or name and request an open date. Artists: claim a free booking page and take consultation requests.",
+    "Show a tattoo artist what you want and where it goes. They send back a price and a date. Artists get a free booking page.",
   alternates: {
     // Next.js metadata normalizes the root canonical without a trailing slash.
     canonical: CANONICAL_ORIGIN,
   },
 };
 
-const FREE_FEATURES = [
-  "Hosted booking page",
-  "Consultation request form",
-  "Availability calendar",
-  "Email notifications",
+const THREAD: { from: "client" | "artist"; text: string; day?: string }[] = [
+  { day: "Monday", from: "client", text: "hey how much for a forearm piece" },
+  { from: "artist", text: "Depends on size and detail. What are you thinking?" },
+  { from: "client", text: "like medium? a samurai" },
+  { day: "Wednesday", from: "artist", text: "Got any reference pics? Which arm? Black and grey or color?" },
+  { from: "client", text: "left. black and grey i think" },
+  { day: "Friday", from: "artist", text: "How many inches roughly" },
+  { from: "client", text: "not sure lol. when are you free" },
 ];
 
-const CLIENT_STEPS = [
+const BRIEF = [
+  ["Size", "9 in, about a sheet of paper"],
+  ["Look", "Black & grey"],
+  ["Session", "Full Day, $800–$1,000"],
+  ["Wants", "Tue, Jan 5"],
+] as const;
+
+const STEPS = [
   {
-    title: "Find an artist",
-    desc: "Search by city, style, or name and browse real portfolios.",
+    title: "You send a brief",
+    text: "Tap the spot on a body map, set the size, add photos. Try the design on a picture of your own arm first.",
   },
   {
-    title: "Pick an open date",
-    desc: "See the artist's live availability before you ask.",
+    title: "The artist sends an offer",
+    text: "A price, a date and a time, based on what you actually want. No guessing from a one-line message.",
   },
   {
-    title: "Send a consultation request",
-    desc: "Share your idea and references. The deposit is only requested after the artist approves.",
+    title: "You accept it",
+    text: "One tap on your private page. If there's a deposit, you pay the artist through their own link.",
+  },
+  {
+    title: "The date is yours",
+    text: "It comes off the artist's calendar and goes on yours. Prep notes and messages stay on the same page.",
   },
 ];
 
-const ARTIST_STEPS = [
-  {
-    title: "Create your account",
-    desc: "Sign up with your email. Your profile is yours — no studio required.",
-  },
-  {
-    title: "Set your availability",
-    desc: "Choose which days you're open for consultations.",
-  },
-  {
-    title: "Share your link",
-    desc: "Drop ink-book.com/you in your bio. Clients book directly — no DMs needed.",
-  },
+const ARTIST_GETS = [
+  ["Requests you can quote", "Spot, size, color, budget, dates and photos arrive together, every time."],
+  ["Offers in under a minute", "Pick one of your open days, set a price and deposit, send. They accept or they don't."],
+  ["A calendar that keeps itself", "When you confirm a deposit, that day closes on your page."],
+  ["Your deposit link, your money", "Paste your own Stripe, Square or Cash App link. Deposits go straight to you."],
 ];
-
-function SiteHeader() {
-  return (
-    <header className="border-b border-hairline">
-      <nav
-        className="max-w-[1280px] mx-auto w-full h-16 lg:h-[76px] px-5 lg:px-16 flex items-center justify-between gap-2"
-        aria-label="Primary"
-      >
-        <Link
-          href="/"
-          className="font-display text-[23px] tracking-[0.01em] text-bone inline-flex items-center min-h-11 min-w-11 hover:text-champagne transition-colors"
-        >
-          ink<span className="text-champagne font-medium">book</span>
-        </Link>
-        <div className="flex items-center gap-0 lg:gap-3 shrink-0">
-          <Link
-            href="/artists"
-            className="inline-flex items-center justify-center min-h-11 px-[7px] lg:px-3 text-[13px] lg:text-[15px] font-medium text-bone whitespace-nowrap hover:text-champagne transition-colors"
-          >
-            Find Artists
-          </Link>
-          <Link
-            href="/tattoo-booking-software"
-            className="inline-flex items-center justify-center min-h-11 px-[7px] lg:px-3 text-[13px] lg:text-[15px] font-medium text-bone whitespace-nowrap hover:text-champagne transition-colors"
-          >
-            For Artists
-          </Link>
-          <UserNav />
-        </div>
-      </nav>
-    </header>
-  );
-}
-
-function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-[11px] tracking-[0.2em] uppercase text-champagne font-bold flex items-center gap-2.5">
-      <span className="w-[22px] h-px bg-champagne shrink-0" aria-hidden="true" />
-      {children}
-    </p>
-  );
-}
-
-function portfolioCaption(item: {
-  title?: string;
-  style?: string;
-  placement?: string;
-}): string | null {
-  const title = pieceDisplayTitle(item);
-  const placement = pieceDisplayPlacement(item.placement);
-  if (title && placement) return `${title} · ${placement}`;
-  if (title) return title;
-  if (placement) return placement;
-  return null;
-}
-
-function portfolioByFile(
-  portfolio: { imageUrl: string; id: string; title?: string; style?: string; placement?: string }[],
-  fileName: string
-) {
-  return portfolio.find((item) => item.imageUrl.endsWith(fileName));
-}
 
 export default function LandingPage() {
-  const miguel = getArtist("miguel");
-  const portfolio = miguel?.portfolio ?? [];
-  const mosaicImages = ["MiguelTat1.JPEG", "MiguelTat4.JPEG", "MiguelTat6.JPEG"]
-    .map((file) => portfolioByFile(portfolio, file)?.imageUrl)
-    .filter((src): src is string => Boolean(src));
-  const stripItems = [
-    "MiguelTat2.JPEG",
-    "MiguelTat3.JPEG",
-    "MiguelTat5.JPEG",
-    "8FinalVersion.JPEG",
-    "9FinalVersion.JPEG",
-    "MiguelTat7.JPEG",
-  ]
-    .map((file) => portfolioByFile(portfolio, file))
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const builtImages = ["MiguelTat4.JPEG", "MiguelTat1.JPEG", "MiguelTat6.JPEG"]
-    .map((file) => portfolioByFile(portfolio, file)?.imageUrl)
-    .filter((src): src is string => Boolean(src));
-  const location = miguel?.location ?? "Austin, TX";
-  const styles = miguel?.styles ?? [];
-  const styleSummary = styles.slice(0, 3).join(", ");
-  const handle = instagramHandle(miguel?.instagram);
-  const minPrice = miguel?.pricing?.[0]?.price ?? "$100";
-  const mockOpenDates = miguel?.availableDates;
+  const miguel = getArtist("miguel")!;
   const jsonLd = serializeJsonLd(buildHomepageJsonLd());
+  const wall = ["MiguelTat4", "MiguelTat2", "MiguelTat7", "9FinalVersion"].flatMap(
+    (file) => miguel.portfolio.find((item) => item.imageUrl.includes(`/${file}.`)) ?? []
+  );
 
   return (
-    <main className="bg-canvas min-h-screen overflow-x-hidden">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLd }}
-      />
+    <div className="min-h-screen overflow-x-hidden">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <SiteHeader />
 
-      {/* Hero — Search-First Discovery Studio */}
-      <section className="px-5 lg:px-16 pt-[26px] pb-[30px] lg:pt-14 lg:pb-[60px] border-b border-hairline">
-        <div className="max-w-[1280px] mx-auto grid gap-[22px] lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 lg:items-center">
-          <div>
-            <div className="hero-line-1">
-              <Eyebrow>Clients &amp; tattoo artists</Eyebrow>
-            </div>
-            <h1 className="hero-line-2 font-display font-medium tracking-[-0.015em] leading-[1.02] text-bone text-[36px] min-[390px]:text-[40px] lg:text-[66px] mt-3 lg:mt-[18px] mb-3 lg:mb-[18px]">
-              Book real tattoo artists.
-              <br />
-              <em className="italic text-champagne font-medium">
-                Artists, get booked.
-              </em>
+      <main>
+        <section className="mx-auto grid max-w-[1320px] gap-8 px-4 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-14 lg:pt-0">
+          <div className="lg:flex lg:flex-col lg:justify-center lg:py-12">
+            <h1 className="font-display text-[clamp(3.6rem,8.4vw,7.75rem)] font-semibold leading-[0.84] text-ink">
+              Get tattooed without the DMs.
             </h1>
-            <p className="hero-line-3 text-stone text-base lg:text-lg leading-[1.55] max-w-[600px]">
-              <strong className="text-bone font-semibold">Clients:</strong>{" "}
-              search by city, style, or name and request an open date.{" "}
-              <strong className="text-bone font-semibold">Artists:</strong> claim
-              a free booking page and take consultation requests.
+            <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-graphite">
+              Show an artist exactly what you want and where it goes. They send back a price and a date. That&apos;s the
+              whole conversation.
             </p>
-
-            <div
-              data-ctas
-              className="hero-line-4 grid grid-cols-1 gap-2.5 mt-[18px] lg:grid-cols-[auto_auto] lg:justify-start lg:gap-3.5 lg:mt-[26px]"
-            >
-              <Link
-                href="/artists"
-                className="inline-flex items-center justify-center min-h-[52px] lg:min-h-14 px-[22px] lg:px-[26px] rounded bg-champagne text-canvas text-[15px] lg:text-base font-semibold hover:bg-champagne-hover transition-colors text-center"
-              >
-                Find &amp; Book an Artist
+            <div data-ctas className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <Link href="/artists" className="btn btn-primary min-h-[52px] px-7">
+                Find an artist
               </Link>
-              <Link
-                href="/signup"
-                className="inline-flex items-center justify-center min-h-[52px] lg:min-h-14 px-[22px] lg:px-[26px] rounded border border-champagne text-champagne text-[15px] lg:text-base font-semibold hover:bg-champagne/10 transition-colors text-center"
-              >
-                I&apos;m an Artist — Claim Free Page
+              <Link href="/signup" className="btn btn-line min-h-[52px] px-7">
+                I&apos;m an artist, claim my page
               </Link>
             </div>
-
-            <div className="mt-5 lg:mt-[30px] lg:max-w-[640px]">
+            <div className="mt-8 max-w-[620px]">
               <SearchArtists variant="hero" showHeading={false} />
             </div>
           </div>
+          <figure className="-mx-4 sm:mx-0">
+            <StencilReveal
+              photo="/portfolio/MiguelTat6.JPEG"
+              stencil="/stencils/MiguelTat6.webp"
+              alt="Samurai mask forearm tattoo by Miguel, shown half as its stencil and half finished"
+              priority
+              sizes="(max-width: 1023px) 100vw, 480px"
+              position="50% 38%"
+              className="relative aspect-[4/5] w-full lg:aspect-auto lg:h-[min(calc(100dvh-104px),820px)] lg:min-h-[560px]"
+            />
+            <figcaption className="px-4 py-2.5 text-sm text-graphite sm:px-0">
+              Samurai mask by{" "}
+              <Link href="/miguel" className="font-semibold text-stencil">
+                Miguel
+              </Link>
+              , stencil to skin. Drag it.
+            </figcaption>
+          </figure>
+        </section>
 
-          <FeaturedArtistPreview
-            name={miguel?.name ?? "Miguel"}
-            slug={miguel?.slug ?? "miguel"}
-            location={location}
-            styles={styles}
-            instagram={miguel?.instagram}
-            minPriceLabel={`${minPrice} min`}
-            mosaicImages={mosaicImages}
-            mockOpenDates={mockOpenDates}
-          />
-        </div>
-      </section>
-
-      {/* Featured Live Artist portfolio strip */}
-      <section className="px-5 lg:px-16 pt-10 pb-2 lg:pt-16">
-        <div className="max-w-[1280px] mx-auto">
-          <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-1.5">
+        <section className="mx-auto max-w-[1320px] px-4 pt-20 sm:px-8 lg:pt-32">
+          <h2 className="max-w-[17ch] font-display text-[clamp(2.9rem,5.6vw,5rem)] font-semibold leading-[0.9] text-ink">
+            A week of messages, or one brief.
+          </h2>
+          <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-2 lg:gap-20">
             <div>
-              <Eyebrow>Featured live artist</Eyebrow>
-              <h2 className="font-display font-medium text-[30px] lg:text-[42px] leading-[1.08] tracking-[-0.01em] text-bone mt-2.5">
-                {miguel?.name ?? "Miguel"}&apos;s{" "}
-                <em className="italic text-champagne font-medium">
-                  portfolio.
-                </em>
-              </h2>
-              <p className="text-stone text-[15px] mt-2">
-                {formatCityDisplay(location)}
-                {handle ? ` · ${handle}` : ""}
-                {styleSummary ? ` · ${styleSummary}` : ""}
-                {" · From "}
-                <b className="text-bone font-semibold">{minPrice} min</b>
-              </p>
-            </div>
-            <Link
-              href="/artists"
-              className="inline-flex items-center gap-1.5 min-h-11 text-champagne font-semibold text-[15px] hover:text-champagne-hover transition-colors"
-            >
-              Browse Artists
-              <ArrowIcon className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5 lg:gap-2.5 mt-5 lg:mt-7">
-            {stripItems.map((item, i) => {
-              const caption = portfolioCaption(item);
-              return (
-                <figure key={item.id} className="relative">
-                  <div className="relative aspect-[3/4] overflow-hidden rounded bg-elevated">
-                    <Image
-                      src={item.imageUrl}
-                      alt={
-                        caption
-                          ? `${caption} by ${miguel?.name ?? "Miguel"}`
-                          : `Tattoo portfolio piece ${i + 1} by ${miguel?.name ?? "Miguel"}`
-                      }
-                      fill
-                      sizes="(max-width: 1024px) 33vw, 16vw"
-                      className="object-cover"
-                    />
-                  </div>
-                  {caption && (
-                    <figcaption className="text-xs text-stone mt-1.5 leading-snug">
-                      {caption}
-                    </figcaption>
-                  )}
-                </figure>
-              );
-            })}
-          </div>
-
-          <PortfolioOpenDatesBar
-            slug={miguel?.slug ?? "miguel"}
-            name={miguel?.name ?? "Miguel"}
-            mockOpenDates={mockOpenDates}
-          />
-        </div>
-      </section>
-
-      {/* Built for artists */}
-      <section className="px-5 lg:px-16 py-10 lg:py-16 lg:pb-[72px]">
-        <div className="max-w-[1280px] mx-auto">
-          <div className="bg-elevated border border-hairline rounded-[14px] overflow-hidden grid lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="p-[26px] lg:p-12 grid gap-3.5 lg:gap-[18px] lg:content-center">
-              <Eyebrow>Built for artists</Eyebrow>
-              <h2 className="font-display font-medium text-[32px] lg:text-[44px] leading-[1.08] tracking-[-0.01em] text-bone">
-                Your booking page,{" "}
-                <em className="italic text-champagne font-medium">
-                  free to claim.
-                </em>
-              </h2>
-              <p className="text-stone text-[15px] leading-[1.55]">
-                Stop managing client DMs. Get a professional booking page so
-                clients can request consultations, see your availability, and pay
-                deposits — all without the back-and-forth.
-              </p>
-              <ul className="list-none grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-x-3.5">
-                {FREE_FEATURES.map((f) => (
-                  <li
-                    key={f}
-                    className="flex gap-2 items-center text-sm text-bone"
-                  >
+              <h3 className="text-lg font-semibold text-ink">How it goes in DMs</h3>
+              <ol className="mt-5 flex flex-col gap-2">
+                {THREAD.map((m, i) => (
+                  <li key={i} className={`flex flex-col ${m.from === "client" ? "items-start" : "items-end"}`}>
+                    {m.day && <span className="mb-1 mt-3 self-center text-sm text-graphite">{m.day}</span>}
                     <span
-                      className="w-1.5 h-1.5 rounded-full bg-champagne shrink-0"
-                      aria-hidden="true"
-                    />
-                    {f}
+                      className={`max-w-[80%] rounded-md px-3.5 py-2.5 text-[15px] ${
+                        m.from === "client" ? "bg-line text-ink" : "border border-line text-graphite"
+                      }`}
+                    >
+                      {m.text}
+                    </span>
                   </li>
                 ))}
-              </ul>
-              <Link
-                href="/signup"
-                className="inline-flex items-center justify-center self-start min-h-[52px] px-[22px] rounded bg-champagne text-canvas text-[15px] font-semibold hover:bg-champagne-hover transition-colors"
-              >
-                I&apos;m an Artist — Claim Free Page
-              </Link>
+              </ol>
+              <p className="mt-5 text-[15px] text-graphite">Five days in. No price, no date, no booking.</p>
             </div>
-            <div className="grid grid-cols-3 gap-1 p-1 bg-canvas lg:gap-2 lg:p-2">
-              {builtImages.map((src, i) => (
-                <div
-                  key={src}
-                  className="relative aspect-[3/4] lg:aspect-auto lg:h-full min-h-[160px] overflow-hidden"
-                >
+            <div>
+              <h3 className="text-lg font-semibold text-ink">The same request on inkbook</h3>
+              <div className="mt-5 rounded-md border border-stencil/30 bg-sheet p-5 sm:p-7">
+                <div className="flex gap-5">
+                  <BodySpotPreview spot={{ zone: "left-forearm", view: "front" }} className="h-52 w-auto shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xl font-semibold text-ink">Left forearm</p>
+                    <p className="mt-2 text-[15px] leading-relaxed text-graphite">
+                      &ldquo;Samurai mask with the dragon helmet, like your forearm piece but with more smoke toward the
+                      wrist.&rdquo;
+                    </p>
+                    <div className="mt-4 flex gap-2">
+                      {["MiguelTat6", "MiguelTat2"].map((f) => (
+                        <Image
+                          key={f}
+                          src={`/portfolio/${f}.JPEG`}
+                          alt="Reference photo"
+                          width={64}
+                          height={64}
+                          className="h-16 w-16 rounded-md object-cover"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <dl className="mt-6">
+                  {BRIEF.map(([term, detail]) => (
+                    <div key={term} className="flex justify-between gap-4 border-t border-line py-2.5 text-[15px]">
+                      <dt className="text-graphite">{term}</dt>
+                      <dd className="text-right font-semibold text-ink">{detail}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <p className="mt-5 text-[15px] text-graphite">
+                Sent in one go. Ready to quote. Both sides here are made-up examples.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1320px] px-4 pt-20 sm:px-8 lg:pt-32">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+            <div>
+              <h2 className="font-display text-[clamp(2.9rem,5.6vw,5rem)] font-semibold leading-[0.9] text-ink">
+                {miguel.name}
+              </h2>
+              <p className="mt-3 text-[17px] text-graphite">
+                {formatCityDisplay(miguel.location)}. {miguel.styles.slice(0, 3).join(", ")}. From{" "}
+                {miguel.pricing?.[0]?.price ?? "$100"}.
+              </p>
+            </div>
+            <Link href="/artists" className="btn btn-quiet -mx-3">
+              Browse all artists
+              <ArrowIcon className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+            {wall.map((item) => (
+              <Link key={item.id} href="/miguel" className="group">
+                <span className="relative block aspect-[3/4] overflow-hidden rounded-md bg-sheet">
                   <Image
-                    src={src}
-                    alt={`Tattoo portfolio triptych ${i + 1}`}
+                    src={item.imageUrl}
+                    alt={`${item.title} by ${miguel.name}`}
                     fill
-                    sizes="(max-width: 1024px) 33vw, 20vw"
+                    sizes="(max-width: 1023px) 50vw, 310px"
                     className="object-cover"
                   />
+                </span>
+                <span className="mt-2 block text-[15px] font-semibold text-ink group-hover:text-stencil">
+                  {item.title}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-7 border-t border-line pt-5">
+            <PortfolioOpenDatesBar slug={miguel.slug} name={miguel.name} mockOpenDates={miguel.availableDates} />
+          </div>
+        </section>
+
+        <section id="how-it-works" className="mx-auto max-w-[1320px] px-4 py-20 sm:px-8 lg:py-32">
+          <h2 className="max-w-[16ch] font-display text-[clamp(2.9rem,5.6vw,5rem)] font-semibold leading-[0.9] text-ink">
+            From idea to appointment
+          </h2>
+          <ol className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:mt-14 lg:grid-cols-4">
+            {STEPS.map((step, i) => (
+              <li key={step.title}>
+                <span aria-hidden className="font-display text-6xl font-semibold leading-none text-stencil">
+                  {i + 1}
+                </span>
+                <h3 className="mt-3 text-lg font-semibold text-ink">{step.title}</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-graphite">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="bg-stencil text-white">
+          <div className="mx-auto grid max-w-[1320px] gap-12 px-4 py-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20 lg:py-28">
+            <div>
+              <h2 className="font-display text-[clamp(3.2rem,6.4vw,6rem)] font-semibold leading-[0.88]">
+                Artists: tattoo more, type less.
+              </h2>
+              <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-white/85">
+                One link for your bio. Everything a client would have messaged you, already filled in.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-2.5">
+                <Link href="/signup" className="btn bg-white px-7 text-stencil hover:bg-paper">
+                  Claim your free page
+                </Link>
+                <Link href="/tattoo-booking-software" className="btn border border-white/50 px-7 text-white hover:bg-stencil-deep">
+                  See how it works
+                </Link>
+              </div>
+            </div>
+            <dl className="lg:pt-3">
+              {ARTIST_GETS.map(([title, text]) => (
+                <div key={title} className="border-t border-white/30 py-5">
+                  <dt className="text-xl font-semibold">{title}</dt>
+                  <dd className="mt-1 max-w-[56ch] text-[16px] leading-relaxed text-white/85">{text}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
-        </div>
-      </section>
-
-      {/* How it works — dual track */}
-      <section
-        id="how-it-works"
-        className="px-5 lg:px-16 py-12 lg:py-[72px] border-t border-hairline"
-      >
-        <div className="max-w-[1280px] mx-auto">
-          <Eyebrow>How it works</Eyebrow>
-          <h2 className="font-display font-medium text-[30px] lg:text-[42px] leading-[1.08] tracking-[-0.01em] text-bone mt-3">
-            Two sides,{" "}
-            <em className="italic text-champagne font-medium">
-              one place.
-            </em>
-          </h2>
-
-          <div className="grid gap-4 mt-6 lg:grid-cols-2 lg:gap-6 lg:mt-9">
-            <div className="bg-elevated border border-hairline rounded-[10px] p-[22px] px-5">
-              <p className="text-[11px] tracking-[0.2em] uppercase font-bold text-champagne">
-                For clients
-              </p>
-              <h3 className="font-display font-medium text-2xl text-bone mt-1.5 mb-3.5">
-                Book a tattoo
-              </h3>
-              <ol className="list-none grid gap-3">
-                {CLIENT_STEPS.map((step, idx) => (
-                  <li
-                    key={step.title}
-                    className="grid grid-cols-[32px_1fr] gap-3 items-start"
-                  >
-                    <span className="font-display italic text-champagne text-xl leading-tight">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <b className="block text-[15px] font-semibold text-bone">
-                        {step.title}
-                      </b>
-                      <span className="block text-sm text-stone leading-relaxed mt-0.5">
-                        {step.desc}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-2">
-                <Link
-                  href="/artists"
-                  className="inline-flex items-center gap-1.5 min-h-11 text-champagne font-semibold text-[15px] hover:text-champagne-hover transition-colors"
-                >
-                  Find &amp; Book an Artist
-                  <ArrowIcon className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="bg-elevated border border-hairline rounded-[10px] p-[22px] px-5">
-              <p className="text-[11px] tracking-[0.2em] uppercase font-bold text-champagne">
-                For artists
-              </p>
-              <h3 className="font-display font-medium text-2xl text-bone mt-1.5 mb-3.5">
-                Take bookings
-              </h3>
-              <ol className="list-none grid gap-3">
-                {ARTIST_STEPS.map((step, idx) => (
-                  <li
-                    key={step.title}
-                    className="grid grid-cols-[32px_1fr] gap-3 items-start"
-                  >
-                    <span className="font-display italic text-champagne text-xl leading-tight">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <b className="block text-[15px] font-semibold text-bone">
-                        {step.title}
-                      </b>
-                      <span className="block text-sm text-stone leading-relaxed mt-0.5">
-                        {step.desc}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-2">
-                <Link
-                  href="/signup"
-                  className="inline-flex items-center gap-1.5 min-h-11 text-champagne font-semibold text-[15px] hover:text-champagne-hover transition-colors"
-                >
-                  Claim your free page
-                  <ArrowIcon className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-hairline px-5 lg:px-16 py-7 lg:pb-8">
-        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div>
-            <span className="font-display text-[22px] text-bone">
-              ink<span className="text-champagne font-medium">book</span>
-            </span>
-            <p className="text-stone text-[13px] mt-0.5">
-              Booking pages for tattoo artists. Real portfolios for clients.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-x-4">
-            <Link
-              href="/artists"
-              className="inline-flex items-center min-h-11 min-w-11 text-bone text-sm hover:text-champagne transition-colors"
-            >
-              Find Artists
-            </Link>
-            <Link
-              href="/tattoo-booking-software"
-              className="inline-flex items-center min-h-11 min-w-11 text-bone text-sm hover:text-champagne transition-colors"
-            >
-              For Artists
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center min-h-11 min-w-11 text-bone text-sm hover:text-champagne transition-colors"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/privacy"
-              className="inline-flex items-center min-h-11 min-w-11 text-bone text-sm hover:text-champagne transition-colors"
-            >
-              Privacy
-            </Link>
-          </div>
-        </div>
-      </footer>
-    </main>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

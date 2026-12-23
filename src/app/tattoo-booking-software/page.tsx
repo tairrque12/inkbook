@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowIcon } from "../icons";
-import { UserNav } from "../UserNav";
+import { SiteFooter, SiteHeader } from "../SiteChrome";
 import { CANONICAL_ORIGIN } from "@/lib/seo";
 import {
   buildTattooBookingSoftwareJsonLd,
@@ -12,7 +12,7 @@ import {
 export const metadata: Metadata = {
   title: "Free Tattoo Booking Software — Stop Booking in Instagram DMs | InkBook",
   description:
-    "Free tattoo booking software for artists. Replace Instagram DMs with a dark-gallery booking page: transparent pricing, live open dates, and client briefs — no app required.",
+    "Free tattoo booking software for artists. Replace Instagram DMs with a booking page: transparent pricing, live open dates, and client briefs — no app required.",
   alternates: {
     canonical: `${CANONICAL_ORIGIN}/tattoo-booking-software`,
   },
@@ -46,7 +46,7 @@ const BOOKING_STEPS = [
   {
     num: "03",
     title: "Idea, Refs & Details",
-    desc: "Up to three reference photos and a brief in one request. No client account. No payment until you approve.",
+    desc: "Up to three reference photos and a brief in one request. No client account. No payment until they accept your offer.",
   },
 ] as const;
 
@@ -78,57 +78,41 @@ const COMPARISON_ROWS = [
   },
 ] as const;
 
-function SiteHeader() {
-  return (
-    <nav className="flex items-center justify-between px-5 sm:px-8 py-4 md:py-5 border-b border-hairline max-w-6xl mx-auto w-full">
-      <Link
-        href="/"
-        className="font-display text-bone text-xl tracking-tight hover:text-champagne transition-colors"
-      >
-        inkbook
-      </Link>
-      <UserNav />
-    </nav>
-  );
-}
-
 export default function TattooBookingSoftwarePage() {
   const jsonLd = serializeJsonLd(buildTattooBookingSoftwareJsonLd());
 
   return (
-    <main className="bg-canvas min-h-screen text-bone">
+    <div className="min-h-screen">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       <SiteHeader />
+      <main>
 
       {/* Hero */}
-      <section className="px-5 sm:px-8 pt-14 md:pt-20 pb-16 md:pb-20 border-b border-bone/10">
-        <div className="max-w-3xl mx-auto text-center">
-          <p className="text-[10px] tracking-[0.35em] uppercase text-stone mb-5">
-            Free tattoo booking software
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl md:text-[3.25rem] leading-[1.1] text-bone text-balance mb-5">
+      <section className="px-4 sm:px-8 pt-14 md:pt-20 pb-16 md:pb-20 ">
+        <div className="mx-auto max-w-[1256px]">
+          <h1 className="mb-6 font-display text-[clamp(3.4rem,8vw,7rem)] font-semibold leading-[0.88] text-ink">
             Stop booking tattoos in{" "}
-            <span className="italic text-champagne">Instagram DMs.</span>
+            Instagram DMs.
           </h1>
-          <p className="text-stone text-base md:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
-            InkBook gives tattoo artists a dark-gallery booking page on
+          <p className="text-lg text-graphite mb-8 max-w-[52ch] leading-relaxed">
+            InkBook gives tattoo artists a booking page on
             ink-book.com — transparent pricing, live open dates, and client
             briefs in one place.
           </p>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
             <Link
               href="/signup"
-              className="inline-flex min-h-11 items-center justify-center gap-2 px-7 bg-champagne text-canvas text-xs tracking-widest uppercase font-semibold hover:bg-champagne-hover transition-colors rounded-sm"
+              className="btn btn-primary px-7"
             >
               Claim your free ink-book.com link
               <ArrowIcon className="w-3.5 h-3.5" />
             </Link>
             <Link
               href="/miguel"
-              className="inline-flex min-h-11 items-center justify-center px-7 border border-bone/10 text-bone text-xs tracking-widest uppercase hover:border-champagne/40 hover:text-champagne transition-colors rounded-sm"
+              className="btn btn-line px-7"
             >
               See live example
             </Link>
@@ -137,29 +121,25 @@ export default function TattooBookingSoftwarePage() {
       </section>
 
       {/* 3-step booking */}
-      <section className="px-5 sm:px-8 py-16 md:py-20 border-b border-bone/10">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="font-display text-3xl md:text-4xl text-bone mb-3 text-balance">
+      <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
+        <div className="mx-auto max-w-[1256px]">
+          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-3">
             How a client books —{" "}
-            <span className="italic text-champagne">without endless DMs</span>
+            without endless DMs
           </h2>
-          <p className="text-stone text-sm mb-12 max-w-2xl">
-            Three steps on your public page. You stay in control of approvals
-            and deposits.
+          <p className="text-[15px] text-graphite mb-12 max-w-2xl">
+            Three steps on your public page. Then you send one offer with a price, date and deposit, and they accept it.
           </p>
-          <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-10">
             {BOOKING_STEPS.map((step) => (
               <li
                 key={step.num}
-                className="border border-bone/10 bg-elevated p-6 rounded-sm"
+                className="border-t-2 border-stencil pt-5"
               >
-                <p className="text-[10px] tracking-[0.35em] uppercase text-champagne mb-4">
-                  {step.num}
-                </p>
-                <h3 className="font-display text-xl text-bone mb-3">
+                <h3 className="text-xl font-semibold text-ink mb-2">
                   {step.title}
                 </h3>
-                <p className="text-stone text-sm leading-relaxed">{step.desc}</p>
+                <p className="text-[15px] text-graphite leading-relaxed">{step.desc}</p>
               </li>
             ))}
           </ol>
@@ -167,25 +147,25 @@ export default function TattooBookingSoftwarePage() {
       </section>
 
       {/* Comparison */}
-      <section className="px-5 sm:px-8 py-16 md:py-20 border-b border-bone/10">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="font-display text-3xl md:text-4xl text-bone mb-3 text-balance">
+      <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
+        <div className="mx-auto max-w-[1256px]">
+          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-3">
             Instagram DMs / Linktree{" "}
-            <span className="italic text-champagne">vs. InkBook</span>
+            vs. InkBook
           </h2>
-          <p className="text-stone text-sm mb-10 max-w-2xl">
-            Real workflow differences — no invented stats.
+          <p className="text-[15px] text-graphite mb-10 max-w-2xl">
+            Same client, same tattoo, two ways to get there.
           </p>
 
-          <div className="overflow-x-auto border border-bone/10 rounded-sm">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="bg-elevated">
-                <tr className="border-b border-bone/10">
-                  <th className="px-4 py-3 font-medium text-stone">Workflow</th>
-                  <th className="px-4 py-3 font-medium text-stone">
+          <div className="overflow-x-auto border border-ink/10 rounded-md">
+            <table className="w-full min-w-[560px] text-left text-[15px]">
+              <thead className="bg-sheet">
+                <tr className="border-b border-ink/10">
+                  <th className="px-4 py-3 font-medium text-graphite">Workflow</th>
+                  <th className="px-4 py-3 font-medium text-graphite">
                     DMs / Linktree
                   </th>
-                  <th className="px-4 py-3 font-medium text-champagne">
+                  <th className="px-4 py-3 font-medium text-stencil">
                     InkBook
                   </th>
                 </tr>
@@ -194,18 +174,18 @@ export default function TattooBookingSoftwarePage() {
                 {COMPARISON_ROWS.map((row) => (
                   <tr
                     key={row.label}
-                    className="border-b border-bone/10 last:border-0"
+                    className="border-b border-ink/10 last:border-0"
                   >
                     <th
                       scope="row"
-                      className="px-4 py-4 font-medium text-bone align-top"
+                      className="px-4 py-4 font-medium text-ink align-top"
                     >
                       {row.label}
                     </th>
-                    <td className="px-4 py-4 text-stone align-top">
+                    <td className="px-4 py-4 text-graphite align-top">
                       {row.elsewhere}
                     </td>
-                    <td className="px-4 py-4 text-bone align-top">
+                    <td className="px-4 py-4 text-ink align-top">
                       {row.inkbook}
                     </td>
                   </tr>
@@ -217,18 +197,18 @@ export default function TattooBookingSoftwarePage() {
       </section>
 
       {/* FAQ */}
-      <section className="px-5 sm:px-8 py-16 md:py-20 border-b border-bone/10">
-        <div className="max-w-3xl mx-auto">
-          <h2 className="font-display text-3xl md:text-4xl text-bone mb-10">
+      <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
+        <div className="mx-auto max-w-[1256px]">
+          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-10">
             Questions artists ask
           </h2>
           <dl className="flex flex-col gap-8">
             {TATTOO_BOOKING_SOFTWARE_FAQS.map((faq) => (
-              <div key={faq.question} className="border-b border-bone/10 pb-8 last:border-0">
-                <dt className="font-display text-xl text-bone mb-3">
+              <div key={faq.question} className="border-b border-ink/10 pb-8 last:border-0">
+                <dt className="text-xl font-semibold text-ink mb-2">
                   {faq.question}
                 </dt>
-                <dd className="text-stone text-sm leading-relaxed">
+                <dd className="max-w-[68ch] text-[15px] text-graphite leading-relaxed">
                   {faq.answer}
                 </dd>
               </div>
@@ -238,15 +218,15 @@ export default function TattooBookingSoftwarePage() {
       </section>
 
       {/* Bottom CTA */}
-      <section className="px-5 sm:px-8 py-16 md:py-20">
-        <div className="max-w-3xl mx-auto border border-champagne/40 bg-elevated px-6 py-12 sm:px-10 sm:py-14 text-center rounded-sm">
-          <h2 className="font-display text-3xl md:text-4xl text-bone mb-8 text-balance">
+      <section className="px-4 sm:px-8 py-16 md:py-20">
+        <div className="mx-auto max-w-[1256px]">
+          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-8">
             Ready for a booking page that{" "}
-            <span className="italic text-champagne">isn&apos;t a DM thread?</span>
+            isn&apos;t a DM thread?
           </h2>
           <Link
             href="/signup"
-            className="inline-flex min-h-11 items-center justify-center gap-2 px-8 bg-champagne text-canvas text-xs tracking-widest uppercase font-semibold hover:bg-champagne-hover transition-colors rounded-sm"
+            className="btn btn-primary px-7"
           >
             Claim your free ink-book.com link
             <ArrowIcon className="w-3.5 h-3.5" />
@@ -254,39 +234,8 @@ export default function TattooBookingSoftwarePage() {
         </div>
       </section>
 
-      <footer className="px-5 sm:px-8 py-10 border-t border-bone/10">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <Link
-            href="/"
-            className="font-display text-bone text-lg hover:text-champagne transition-colors"
-          >
-            inkbook
-          </Link>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <Link
-              href="/miguel"
-              className="text-bone hover:text-champagne transition-colors inline-flex items-center min-h-11"
-            >
-              Live example
-            </Link>
-            <Link
-              href="/signup"
-              className="text-bone hover:text-champagne transition-colors inline-flex items-center min-h-11"
-            >
-              Sign up
-            </Link>
-            <Link
-              href="/privacy"
-              className="text-bone hover:text-champagne transition-colors inline-flex items-center min-h-11"
-            >
-              Privacy
-            </Link>
-          </div>
-        </div>
-        <div className="max-w-5xl mx-auto mt-6 text-xs text-stone">
-          © 2026 ink-book.com
-        </div>
-      </footer>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

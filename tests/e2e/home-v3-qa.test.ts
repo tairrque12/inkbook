@@ -89,7 +89,7 @@ for (const vp of VIEWPORTS) {
       });
 
       await page.goto("/");
-      await page.waitForSelector('img[alt="Miguel tattoo portfolio hero"]');
+      await page.waitForSelector('h1');
       await page.waitForTimeout(500);
 
       const metrics = await page.evaluate(() => ({
@@ -99,10 +99,10 @@ for (const vp of VIEWPORTS) {
       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
 
       const primary = page
-        .getByRole("link", { name: /find & book an artist/i })
+        .getByRole("link", { name: /^find an artist$/i })
         .first();
       const secondary = page
-        .getByRole("link", { name: /i'm an artist — claim free page/i })
+        .getByRole("link", { name: /i'm an artist, claim my page/i })
         .first();
       await expect(primary).toBeVisible();
       await expect(primary).toHaveAttribute("href", "/artists");

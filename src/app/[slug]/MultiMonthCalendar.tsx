@@ -95,38 +95,38 @@ export function MultiMonthCalendar({
         aria-label="Open calendar"
         className={
           embedded
-            ? "rounded-2xl border border-bone/10 bg-elevated px-3 py-3 sm:px-4"
-            : "rounded-2xl border border-bone/10 bg-elevated px-3 py-4 sm:px-4"
+            ? "rounded-md border border-line bg-sheet px-3 py-3 sm:px-4"
+            : "rounded-md border border-line bg-sheet px-3 py-4 sm:px-4"
         }
       >
         {!embedded && (
           <>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
-              <h2 className="font-serif text-[22px] font-medium text-bone">Open Calendar</h2>
+              <h2 className="text-xl font-semibold text-ink">Open Calendar</h2>
               {syncedLive && (
-                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-champagne">
+                <span className="text-xs font-semibold text-stencil">
                   Synced Live
                 </span>
               )}
             </div>
-            <p className="mb-3.5 text-[12.5px] leading-relaxed text-stone">
+            <p className="mb-3.5 text-[13px] leading-relaxed text-graphite">
               Updated live from {artistName}&apos;s calendar — browse months ahead to plan around work
               &amp; healing.
             </p>
           </>
         )}
         {embedded && syncedLive && (
-          <p className="mb-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-champagne">
+          <p className="mb-2.5 text-right text-xs font-semibold text-stencil">
             Synced live{tz ? ` · ${tz.replace(/\s*\(.*\)\s*$/, "")}` : ""}
           </p>
         )}
 
         {loading ? (
-          <p role="status" className="py-8 text-center text-sm text-stone">
+          <p role="status" className="py-8 text-center text-sm text-graphite">
             Loading availability…
           </p>
         ) : error ? (
-          <p role="status" className="py-8 text-center text-sm text-stone">
+          <p role="status" className="py-8 text-center text-sm text-graphite">
             Availability could not be loaded. You can still request a consultation below.
           </p>
         ) : (
@@ -146,18 +146,18 @@ export function MultiMonthCalendar({
                     role="tab"
                     aria-selected={activeTab}
                     onClick={() => setActiveIndex(i)}
-                    className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[10px] border px-1 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-xs font-semibold transition-colors ${
                       activeTab
-                        ? "border-champagne bg-[rgba(212,175,106,0.14)] text-bone"
+                        ? "border-stencil bg-stencil/10 text-ink"
                         : has
-                          ? "border-[#756F66] bg-[#1B1B1F] text-bone"
-                          : "border-[#756F66] bg-[#1B1B1F] text-stone"
+                          ? "border-line bg-sheet text-ink"
+                          : "border-line bg-sheet text-graphite"
                     }`}
                   >
                     <span>{m.label}</span>
                     <span
-                      className={`text-[10px] font-semibold ${
-                        has || activeTab ? "text-champagne" : "text-[#9A948A]"
+                      className={`text-xs font-semibold ${
+                        has || activeTab ? "text-stencil" : "text-graphite"
                       }`}
                     >
                       {has ? `${m.openCount} open` : "Upcoming"}
@@ -168,10 +168,10 @@ export function MultiMonthCalendar({
             </div>
 
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="text-[15px] font-bold text-bone">
+              <span className="text-[15px] font-bold text-ink">
                 {MONTH_FULL[active.month]} {active.year}
               </span>
-              {tz && <span className="text-[11.5px] text-stone">{tz}</span>}
+              {tz && <span className="text-[13px] text-graphite">{tz}</span>}
             </div>
 
             <div
@@ -182,7 +182,7 @@ export function MultiMonthCalendar({
               {DAY_LABELS.map((d) => (
                 <div
                   key={d}
-                  className="pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-stone"
+                  className="pb-1.5 text-xs font-semibold text-graphite"
                 >
                   {d}
                 </div>
@@ -205,15 +205,15 @@ export function MultiMonthCalendar({
                       aria-label={`${dateStr}${isSelected ? ", selected" : ", open"}`}
                       aria-pressed={isSelected}
                       onClick={() => onSelectDate(dateStr)}
-                      className={`relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[13.5px] font-bold ${
+                      className={`relative flex h-11 flex-col items-center justify-center rounded-md text-[15px] font-bold ${
                         isSelected
-                          ? "bg-[#D4AF6A] text-[#0A0A0B]"
-                          : "border-[1.5px] border-champagne bg-[#1B1B1F] text-champagne"
+                          ? "bg-stencil text-white"
+                          : "border-[1.5px] border-stencil bg-sheet text-stencil"
                       }`}
                     >
                       {day}
                       {!isSelected && (
-                        <span className="mt-0.5 h-1 w-1 rounded-full bg-champagne" aria-hidden />
+                        <span className="mt-0.5 h-1 w-1 rounded-md bg-stencil" aria-hidden />
                       )}
                     </button>
                   );
@@ -224,13 +224,13 @@ export function MultiMonthCalendar({
                     key={dateStr}
                     aria-hidden={!isToday}
                     aria-label={isToday ? `${dateStr}, today` : undefined}
-                    className={`relative flex h-11 flex-col items-center justify-center rounded-[10px] text-[13.5px] font-medium ${
-                      isToday ? "font-semibold text-bone" : "text-[#9A948A]"
+                    className={`relative flex h-11 flex-col items-center justify-center rounded-md text-[15px] font-medium ${
+                      isToday ? "font-semibold text-ink" : "text-graphite"
                     }`}
                   >
                     {day}
                     {isToday && (
-                      <span className="mt-0.5 h-1 w-1 rounded-full bg-stone" aria-hidden />
+                      <span className="mt-0.5 h-1 w-1 rounded-full bg-graphite" aria-hidden />
                     )}
                   </div>
                 );
@@ -238,27 +238,27 @@ export function MultiMonthCalendar({
             </div>
 
             {!embedded && (
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-bone/10 pt-2.5 text-[11.5px] text-stone">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[13px] text-graphite">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-champagne" aria-hidden />
+                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-stencil" aria-hidden />
                   Selected
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-champagne bg-[#1B1B1F]"
+                    className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-stencil bg-sheet"
                     aria-hidden
                   />
                   Open slot
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#3A3835]" aria-hidden />
+                  <span className="inline-block h-2.5 w-2.5 rounded-sm bg-line" aria-hidden />
                   Booked / Closed
                 </span>
               </div>
             )}
 
             {!loading && !error && openSet.size === 0 && (
-              <p role="status" className="mt-3 text-center text-sm text-stone">
+              <p role="status" className="mt-3 text-center text-sm text-graphite">
                 No dates currently open. You can still request a consultation with your preferred
                 date.
               </p>
@@ -270,14 +270,14 @@ export function MultiMonthCalendar({
       {previewMonth && !loading && !error && !embedded && (
         <section
           aria-label={`${MONTH_FULL[previewMonth.month]} ${previewMonth.year} open dates`}
-          className="rounded-2xl border border-bone/10 bg-elevated px-4 py-3.5"
+          className="rounded-md border border-line bg-sheet px-4 py-3.5"
           data-testid="next-month-preview"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-bone">
+            <span className="text-sm font-bold text-ink">
               Next Month · {MONTH_FULL[previewMonth.month]} {previewMonth.year}
             </span>
-            <span className="text-[11.5px] font-semibold text-champagne">
+            <span className="text-[13px] font-semibold text-stencil">
               {previewMonth.openCount > 0
                 ? `${previewMonth.openCount} date${previewMonth.openCount === 1 ? "" : "s"} open`
                 : "Upcoming"}
@@ -292,25 +292,25 @@ export function MultiMonthCalendar({
                   type="button"
                   onClick={() => onSelectDate(date)}
                   aria-label={`Select ${date}`}
-                  className="flex min-h-[52px] flex-col justify-center rounded-xl border-[1.5px] border-champagne bg-[#1B1B1F] px-3 py-2 text-left"
+                  className="flex min-h-[52px] flex-col justify-center rounded-md border-[1.5px] border-stencil bg-sheet px-3 py-2 text-left"
                 >
-                  <span className="text-[13.5px] font-bold text-bone">
+                  <span className="text-[15px] font-bold text-ink">
                     {formatOpenDateChip(date)}
                   </span>
-                  <span className="text-[11px] font-semibold text-champagne">Open · Select →</span>
+                  <span className="text-xs font-semibold text-stencil">Open · Select →</span>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="mb-2.5 text-sm text-stone">No open dates in this month yet.</p>
+            <p className="mb-2.5 text-sm text-graphite">No open dates in this month yet.</p>
           )}
 
-          <div className="flex min-h-11 items-center justify-between gap-2 border-t border-bone/10 pt-1 text-[12.5px] text-stone">
+          <div className="flex min-h-11 items-center justify-between gap-2 border-t border-line pt-1 text-[13px] text-graphite">
             <span>Planning for {planningLabel}?</span>
             <button
               type="button"
               onClick={onRequestFlexible}
-              className="inline-flex min-h-11 items-center text-[12.5px] font-semibold text-champagne"
+              className="inline-flex min-h-11 items-center text-[13px] font-semibold text-stencil"
             >
               Request flexible →
             </button>

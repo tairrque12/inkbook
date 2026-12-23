@@ -53,6 +53,7 @@ describe("isPostHogExcludedPath", () => {
     "/onboarding",
     "/onboarding/studio/step-1",
     "/welcome",
+    "/request",
     "/welcome/studio",
   ])("excludes %s", (path) => {
     expect(isPostHogExcludedPath(path)).toBe(true);
@@ -84,7 +85,7 @@ describe("isPostHogExcludedPath", () => {
 
   it("lists every required fully excluded root (admin always included)", () => {
     expect([...POSTHOG_EXCLUDED_ROOTS].sort()).toEqual(
-      ["/admin", "/dashboard", "/onboarding", "/welcome"].sort()
+      ["/admin", "/dashboard", "/onboarding", "/welcome", "/request"].sort()
     );
     expect(POSTHOG_EXCLUDED_ROOTS).toContain("/admin");
   });
@@ -266,6 +267,7 @@ describe("$exception before_send scrubbing", () => {
       "/signup",
       "/onboarding/step-1",
       "/welcome",
+      "/request",
     ];
 
     for (const path of dropped) {
