@@ -94,9 +94,10 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
   }
 
   return (
+    <div className={stage === "booked" ? "min-h-[calc(100vh-66px)] bg-sun" : ""}>
     <main className="mx-auto max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
       <div role="status">
-        <h1 className="max-w-[16ch] font-display text-[clamp(4.2rem,11vw,9rem)] font-semibold leading-[0.92] text-ink">
+        <h1 className="max-w-[16ch] font-display text-[clamp(4.2rem,11vw,9rem)] font-semibold leading-[0.92] text-ink [text-wrap:balance]">
           {title}
         </h1>
         <p className="mt-5 max-w-[52ch] text-lg text-graphite">{text}</p>
@@ -120,27 +121,27 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
           {offer && stage !== "declined" && (
             <section
               aria-label="Offer"
-              className={`rounded-md border bg-sheet p-5 sm:p-7 ${stage === "offered" ? "border-2 border-stencil" : "border-line"}`}
+              className="ticket bg-ink p-5 text-white sm:p-7"
             >
-              <p className="text-2xl font-semibold text-ink">{formatOfferDate(offer.date)}</p>
-              <p className="mt-1 text-[17px] text-graphite">
+              <p className="font-display text-[clamp(3.6rem,8vw,6rem)] !leading-none text-sun">{formatOfferDate(offer.date)}</p>
+              <p className="mt-3 text-[17px] text-white/75">
                 {formatOfferTime(offer.time)}, about {offer.hours} {offer.hours === 1 ? "hour" : "hours"}
                 {artist.location ? `, ${artist.location}` : ""}
               </p>
-              <dl className="mt-5">
-                <div className="flex justify-between gap-4 border-t border-line py-3">
-                  <dt className="text-graphite">Price</dt>
+              <dl className="mt-5 border-t-2 border-dashed border-white/35">
+                <div className="flex justify-between gap-4 py-3">
+                  <dt className="text-white/75">Price</dt>
                   <dd className="text-right font-semibold">{offer.price}</dd>
                 </div>
-                <div className="flex justify-between gap-4 border-t border-line py-3">
-                  <dt className="text-graphite">Deposit</dt>
+                <div className="flex justify-between gap-4 border-t border-white/25 py-3">
+                  <dt className="text-white/75">Deposit</dt>
                   <dd className="text-right font-semibold">
                     {offer.deposit ? `${offer.deposit}, comes off the price` : "None"}
                   </dd>
                 </div>
               </dl>
               {offer.note && (
-                <p className="whitespace-pre-wrap border-t border-line pt-4 text-[16px] leading-relaxed">{offer.note}</p>
+                <p className="whitespace-pre-wrap border-t border-white/25 pt-4 text-[16px] leading-relaxed">{offer.note}</p>
               )}
 
               {stage === "offered" && (
@@ -167,13 +168,13 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
               )}
 
               {(stage === "deposit" || stage === "deposit-sent") && (
-                <div className="mt-5 border-t border-line pt-5">
+                <div className="mt-5 border-t border-white/25 pt-5">
                   {offer.paymentUrl ? (
                     <>
                       <a href={offer.paymentUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">
                         Pay the {offer.deposit} deposit
                       </a>
-                      <p className="mt-2 text-sm text-graphite">
+                      <p className="mt-2 text-sm text-white/75">
                         Opens {artist.name}&apos;s own payment page at {new URL(offer.paymentUrl).hostname}. inkbook
                         doesn&apos;t handle the money.
                       </p>
@@ -193,7 +194,7 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
                       {busy === "deposit_sent" ? "Letting them know…" : "I've sent the deposit"}
                     </button>
                   ) : (
-                    <p className="mt-3 text-[15px] font-semibold text-open">You told {artist.name} it&apos;s sent.</p>
+                    <p className="mt-3 text-[15px] font-semibold text-sun">You told {artist.name} it&apos;s sent.</p>
                   )}
                 </div>
               )}
@@ -234,7 +235,7 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
           {stage === "booked" && <Prep artistName={artist.name} />}
         </div>
 
-        <section aria-labelledby="brief">
+        <section aria-labelledby="brief" className={offer ? "" : "order-first lg:order-none"}>
           <h2 id="brief" className="text-xl font-semibold">
             Your brief
           </h2>
@@ -275,6 +276,7 @@ export function RequestRoomView({ token, initialRoom }: { token: string; initial
         </section>
       </div>
     </main>
+    </div>
   );
 }
 

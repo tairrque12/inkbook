@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { safeImageSrc } from "@/lib/safe-image-src";
 import { readyStencil } from "@/lib/stencil";
 import { loadImage, stencilCanvas } from "./stencil-canvas";
 
@@ -262,7 +263,7 @@ export function TryItOn({
                   className={`h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 bg-sheet ${chosen === a.src ? "border-stencil" : "border-line"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- may be a blob: URL */}
-                  <img src={readyStencil(a.src) ?? a.src} alt="" className="h-full w-full object-cover" />
+                  <img src={safeImageSrc(readyStencil(a.src) ?? a.src)} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
               <label className="flex h-16 w-20 shrink-0 cursor-pointer items-center justify-center rounded-md border border-dashed border-ink/35 bg-sheet px-1 text-center text-xs font-semibold text-stencil">

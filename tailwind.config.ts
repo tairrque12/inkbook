@@ -3,6 +3,8 @@ import type { Config } from "tailwindcss";
 /** Line-up: sky-blue ground, yellow for the loud words and the next step, black for everything read. */
 const config: Config = {
   content: ["./src/components/**/*.{ts,tsx}", "./src/app/**/*.{ts,tsx}"],
+  // Touch screens keep :hover after a tap, which left buttons looking pressed.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

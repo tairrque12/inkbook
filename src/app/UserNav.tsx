@@ -15,6 +15,7 @@ export function UserNav() {
           setSlug(data.slug);
         }
       })
+      .catch(() => {}) // Offline: show the signed-out links.
       .finally(() => setLoading(false));
   }, []);
 

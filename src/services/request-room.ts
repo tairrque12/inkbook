@@ -22,6 +22,11 @@ export interface RequestRoom {
   messages: ConsultationMessage[]
 }
 
+/** An uploaded https image, or one stored inline because it came with the form. */
+function isShowableImage(url: string): boolean {
+  return safeHttpsUrl(url) !== null || /^data:image\/(jpeg|png|webp|gif);base64,[a-z0-9+/=]+$/i.test(url)
+}
+
 export async function loadRequestRoom(db: SupabaseClient, id: string): Promise<RequestRoom | null> {
   const service = new ConsultationService(db as never)
   const c = await service.get(id)
@@ -41,7 +46,7 @@ export async function loadRequestRoom(db: SupabaseClient, id: string): Promise<R
     placement: c.placement,
     budget: c.budget,
     preferredDate: c.preferredDate,
-    references: c.referenceImageUrls.filter((u) => safeHttpsUrl(u) !== null),
+    references: c.referenceImageUrls.filter(isShowableImage),
     brief: c.brief,
     offer: c.offer && (accepted ? c.offer : { ...c.offer, paymentUrl: '' }),
     createdAt: c.createdAt,

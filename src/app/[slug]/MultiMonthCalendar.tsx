@@ -35,8 +35,6 @@ export interface MultiMonthCalendarProps {
   error?: boolean;
   /** Anchor "today" for tests / SSR stability */
   now?: Date;
-  /** Compact chrome for embedding inside BookingDrawer Step 2 */
-  embedded?: boolean;
 }
 
 function timezoneHint(location?: string): string | null {
@@ -57,7 +55,6 @@ export function MultiMonthCalendar({
   loading = false,
   error = false,
   now = new Date(),
-  embedded = false,
 }: MultiMonthCalendarProps) {
   const todayKey = localDateKey(now);
   const openSet = useMemo(() => new Set(openDates.filter((d) => d >= todayKey)), [openDates, todayKey]);
@@ -94,12 +91,9 @@ export function MultiMonthCalendar({
       <section
         aria-label="Open calendar"
         className={
-          embedded
-            ? "rounded-md border border-line bg-sheet px-3 py-3 sm:px-4"
-            : "rounded-md border border-line bg-sheet px-3 py-4 sm:px-4"
+          "rounded-md border border-line bg-sheet px-3 py-4 sm:px-4"
         }
       >
-        {!embedded && (
           <>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <h2 className="text-xl font-semibold text-ink">Open Calendar</h2>
@@ -114,12 +108,6 @@ export function MultiMonthCalendar({
               &amp; healing.
             </p>
           </>
-        )}
-        {embedded && syncedLive && (
-          <p className="mb-2.5 text-right text-xs font-semibold text-stencil">
-            Synced live{tz ? ` · ${tz.replace(/\s*\(.*\)\s*$/, "")}` : ""}
-          </p>
-        )}
 
         {loading ? (
           <p role="status" className="py-8 text-center text-sm text-graphite">
@@ -237,7 +225,6 @@ export function MultiMonthCalendar({
               })}
             </div>
 
-            {!embedded && (
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[13px] text-graphite">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-sm bg-stencil" aria-hidden />
@@ -255,7 +242,6 @@ export function MultiMonthCalendar({
                   Booked / Closed
                 </span>
               </div>
-            )}
 
             {!loading && !error && openSet.size === 0 && (
               <p role="status" className="mt-3 text-center text-sm text-graphite">
@@ -267,7 +253,7 @@ export function MultiMonthCalendar({
         )}
       </section>
 
-      {previewMonth && !loading && !error && !embedded && (
+      {previewMonth && !loading && !error && (
         <section
           aria-label={`${MONTH_FULL[previewMonth.month]} ${previewMonth.year} open dates`}
           className="rounded-md border border-line bg-sheet px-4 py-3.5"

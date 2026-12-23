@@ -28,9 +28,9 @@ describe("/tattoo-booking-software page", () => {
       screen.getByRole("link", { name: /See live example/i })
     ).toHaveAttribute("href", "/miguel");
 
-    expect(screen.getByText("Scope & Estimate")).toBeVisible();
-    expect(screen.getByText("Live Open Dates")).toBeVisible();
-    expect(screen.getByText("Idea, Refs & Details")).toBeVisible();
+    expect(screen.getByText("The idea")).toBeVisible();
+    expect(screen.getByText("Where, how big, when")).toBeVisible();
+    expect(screen.getByText("One clear request")).toBeVisible();
 
     expect(
       screen.getByRole("columnheader", { name: /InkBook/i })

@@ -100,13 +100,13 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     if (await openDay.count()) {
       await openDay.click();
       await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
-      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Book this day/i })).toBeVisible();
     } else {
       // Live admin slots may differ — select any open day in the grid
       const anyOpen = page.locator('[data-testid="calendar-grid"] button').first();
       if (await anyOpen.count()) {
         await anyOpen.click();
-        await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Book this day/i })).toBeVisible();
       }
     }
 
@@ -136,7 +136,7 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     const openDay = page.getByRole("button", { name: /2026-12-22/i });
     if (await openDay.count()) {
       await openDay.click();
-      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Book this day/i })).toBeVisible();
     }
 
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -169,7 +169,7 @@ test.describe("Slice 4 — Live Multi-Month Calendar & Pricing", () => {
     if (await previewBtn.count()) {
       await previewBtn.click();
       await expect(page.getByText(/\d+ selected/i)).toBeVisible();
-      await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Book this day/i })).toBeVisible();
     }
 
     // Ensure mock fallback dates are never injected as extras when live empty —

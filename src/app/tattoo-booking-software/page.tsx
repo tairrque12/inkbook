@@ -35,18 +35,18 @@ export const metadata: Metadata = {
 const BOOKING_STEPS = [
   {
     num: "01",
-    title: "Scope & Estimate",
-    desc: "Clients pick placement and a session tier with a transparent price range before they message you.",
+    title: "The idea",
+    desc: "Clients start from one of your pieces, say what they want, and add photos or a try-on.",
   },
   {
     num: "02",
-    title: "Live Open Dates",
-    desc: "They choose from your synced multi-month calendar or request flexible dates — no back-and-forth DMs.",
+    title: "Where, how big, when",
+    desc: "They tap the spot on a body map, set a size, see your price range, and pick one of your open days.",
   },
   {
     num: "03",
-    title: "Idea, Refs & Details",
-    desc: "Up to three reference photos and a brief in one request. No client account. No payment until they accept your offer.",
+    title: "One clear request",
+    desc: "It all reaches you together. No client account. No payment until they accept your offer.",
   },
 ] as const;
 

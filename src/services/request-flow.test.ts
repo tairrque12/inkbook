@@ -95,12 +95,44 @@ describe("closing a booked day", () => {
   });
 
   it("also drops it from a self-serve artist's open dates", async () => {
-    const f = fakeDb({}, { data: { available_dates: ["2027-01-12", "2027-01-20"] } }, {});
+    const f = fakeDb({}, { data: { available_dates: ["2027-01-12", "2027-01-20"] } }, { data: [{ slug: "ana" }] });
     await closeArtistDate(f.db, "ana", "2027-01-12");
     expect(f.has("update", { available_dates: ["2027-01-20"] })).toBe(true);
+    expect(f.has("eq", "available_dates", '{"2027-01-12","2027-01-20"}')).toBe(true);
     const none = fakeDb({}, { data: null });
     await closeArtistDate(none.db, "miguel", "2027-01-12");
     expect(none.calls.filter((c) => c.op === "update")).toHaveLength(1);
+  });
+});
+
+describe("closeArtistDate when two bookings land together", () => {
+  it("starts again from the latest list instead of overwriting it", async () => {
+    const f = fakeDb(
+      {},
+      { data: { available_dates: ["2027-01-12", "2027-01-20"] } },
+      { data: [] }, // someone else saved first
+      { data: { available_dates: ["2027-01-12"] } },
+      { data: [{ slug: "ana" }] }
+    );
+    await closeArtistDate(f.db, "ana", "2027-01-12");
+    expect(f.calls.filter((c) => c.op === "update").at(-1)?.args[0]).toEqual({ available_dates: [] });
+  });
+
+  it("keeps the booking and logs it when the list never settles", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tries = Array.from({ length: 5 }, () => [{ data: { available_dates: ["2027-01-12"] } }, { data: [] }]).flat();
+    await closeArtistDate(fakeDb({}, ...tries).db, "ana", "2027-01-12");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+});
+
+describe("loadRequestRoom photos", () => {
+  it("shows uploaded and inline photos, and nothing else", async () => {
+    const inline = "data:image/png;base64,iVBORw0KGgo=";
+    const urls = ["https://x.test/a.jpg", inline, "javascript:alert(1)", "data:text/html;base64,PHA+", "data:image/svg+xml;base64,PHA+"];
+    const f = fakeDb({ data: { ...row, reference_image_urls: urls } }, { data: null }, { data: [] });
+    expect((await loadRequestRoom(f.db, "c1"))?.references).toEqual(["https://x.test/a.jpg", inline]);
   });
 });
 

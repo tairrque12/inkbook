@@ -193,8 +193,8 @@ describe("ArtistProfileShell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Pick 2026-12-22/i }));
     expect(screen.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /Continue to Scope & Estimate/i }));
+    expect(screen.getByRole("button", { name: /Book this day/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Book this day/i }));
     expect(screen.getByTestId("booking-drawer")).toBeVisible();
     expect(screen.getByTestId("drawer-step")).toHaveTextContent("1");
     expect(screen.getByTestId("drawer-date")).toHaveTextContent("2026-12-22");

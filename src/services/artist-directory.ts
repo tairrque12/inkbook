@@ -32,9 +32,20 @@ export async function getArtistContact(db: SupabaseClient, slug: string): Promis
 /** Remove a booked day from wherever this artist's open dates are kept. */
 export async function closeArtistDate(db: SupabaseClient, slug: string, date: string): Promise<void> {
   await new SlotService(db as never).closeDate(slug, date)
-  const { data } = await db.from('artists').select('available_dates').eq('slug', slug).maybeSingle()
-  const dates: string[] = data?.available_dates ?? []
-  if (dates.includes(date)) {
-    await db.from('artists').update({ available_dates: dates.filter((d) => d !== date) }).eq('slug', slug)
+  // Write only if nobody changed the list since we read it, so two bookings
+  // at once can't put each other's day back.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data } = await db.from('artists').select('available_dates').eq('slug', slug).maybeSingle()
+    const dates: string[] = data?.available_dates ?? []
+    if (!dates.includes(date)) return
+    const { data: saved } = await db
+      .from('artists')
+      .update({ available_dates: dates.filter((d) => d !== date) })
+      .eq('slug', slug)
+      .eq('available_dates', `{${dates.map((d) => JSON.stringify(d)).join(',')}}`)
+      .select('slug')
+    if (saved?.length) return
   }
+  // The booking itself is already saved, so report this instead of failing it.
+  console.error('[inkbook] Could not take a booked day off the calendar', slug, date)
 }

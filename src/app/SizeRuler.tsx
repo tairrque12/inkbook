@@ -7,12 +7,12 @@ export function SizeRuler({ value, onChange }: { value: number | null; onChange:
   const inches = value ?? 5;
   const unit = 100 / MAX_SIZE_IN;
   return (
-    <div className="rounded-md border border-line bg-sheet p-3">
+    <div className="rounded-md border border-line bg-sheet p-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <span className="text-lg font-semibold tabular-nums text-ink">
-          {value ? `${value} ${value === 1 ? "inch" : "inches"}` : "Not set"}
+        <span className="whitespace-nowrap font-display text-[52px] leading-[0.92] text-ink">
+          {value ? `${value} ${value === 1 ? "inch" : "inches"}` : "How big?"}
         </span>
-        <span className="text-right text-sm text-graphite">{value ? sizeComparison(value) : "longest side"}</span>
+        <span className="text-right text-sm text-graphite">{value ? sizeComparison(value) : "Slide to the longest side"}</span>
       </div>
       <svg viewBox="0 0 100 24" className="block w-full" aria-hidden>
         <g fill="none" stroke="rgb(var(--graphite))" strokeWidth="0.35">

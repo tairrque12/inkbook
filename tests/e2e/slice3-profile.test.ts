@@ -85,7 +85,7 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await expect(page.getByRole("dialog", { name: "Piece details" })).not.toBeVisible();
     await expect(page.getByTestId("booking-drawer")).toBeVisible();
     await expect(page.getByTestId("pinned-reference-pill")).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
 
     const hydrationNoise = consoleErrors.filter(
       (t) =>
@@ -185,7 +185,7 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await expect(openDay).toBeVisible();
     await openDay.click();
     await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Continue to Scope & Estimate/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Book this day/i })).toBeVisible();
   });
 
   test("submitting a pinned piece includes the reference in /api/contact", async ({ page }) => {
@@ -221,27 +221,21 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     await expect(page.getByTestId("booking-drawer")).toBeVisible();
     await expect(page.getByTestId("pinned-reference-pill")).toBeVisible();
 
-    // Step 1 → placement + continue (tier may be preselected from piece)
-    const step1 = page.getByTestId("booking-step-1");
-    await step1.getByRole("button", { name: "Forearm", exact: true }).click();
-    const fullDay = step1.getByRole("button", { name: /^Full Day/ });
-    if (await fullDay.count()) await fullDay.click();
-    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
-
-    // Step 2 → flexible or pick date
-    await page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i }).click();
-    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
-
-    // Step 3 → brief + submit
-    const step3 = page.getByTestId("booking-step-3");
-    await step3.getByLabel(/Your Tattoo Idea/i).fill("A piece like this");
-    await step3.getByLabel(/Full Name/i).fill("Test Client");
-    await step3.getByLabel(/^Email/i).fill("client@example.test");
+    await page.getByLabel("Your idea").fill("A piece like this");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    const body = page.getByTestId("booking-step-2");
+    await body.getByRole("button", { name: "Forearm", exact: true }).click();
+    await body.getByRole("button", { name: /^Full Day/ }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("switch", { name: /flexible on dates/i }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByLabel("Your name").fill("Test Client");
+    await page.getByLabel("Email").fill("client@example.test");
 
     const contactPromise = page.waitForRequest(
       (req) => req.url().includes("/api/contact") && req.method() === "POST"
     );
-    await page.getByRole("button", { name: /Send Consultation Request/i }).click();
+    await page.getByRole("button", { name: /Send to Miguel/i }).click();
     const contactReq = await contactPromise;
     const payload = contactReq.postDataJSON() as {
       artistSlug?: string;
@@ -251,6 +245,6 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     expect(payload.artistSlug).toBe("miguel");
     expect(payload.flexibleDates).toBe(true);
     expect(payload.pinnedReference?.imageUrl ?? "").toMatch(/\/portfolio\//);
-    await expect(page.getByText(/Request sent/i)).toBeVisible();
+    await expect(page.getByTestId("booking-confirmation")).toBeVisible();
   });
 });
