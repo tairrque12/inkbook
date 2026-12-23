@@ -31,22 +31,6 @@ const pinned: PortfolioItem = {
   durationHours: 7,
 };
 
-vi.mock("./MultiMonthCalendar", () => ({
-  MultiMonthCalendar: ({
-    onSelectDate,
-    openDates,
-  }: {
-    onSelectDate: (d: string) => void;
-    openDates: string[];
-  }) => (
-    <div data-testid="multi-month-calendar">
-      <button type="button" onClick={() => onSelectDate(openDates[0] ?? "2026-12-22")}>
-        Pick open date
-      </button>
-    </div>
-  ),
-}));
-
 describe("BookingDrawer", () => {
   const onClose = vi.fn();
   const onSelectDate = vi.fn();
@@ -71,10 +55,8 @@ describe("BookingDrawer", () => {
         onClose={onClose}
         artistName="Miguel"
         artistSlug="miguel"
-        location="Austin, TX"
         pricing={pricing}
         openDates={["2026-12-22", "2026-12-28", "2027-01-05", "2027-01-06"]}
-        syncedLive
         pinnedReference={pinned}
         selectedDate={null}
         onSelectDate={onSelectDate}
@@ -84,75 +66,111 @@ describe("BookingDrawer", () => {
     );
   }
 
-  it("renders Step 1 with pinned ref, placement chips, tiers, and estimate strip", () => {
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const type = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("asks for the idea first, with the piece they came from", () => {
     renderDrawer();
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByText(/Step 1 of 3/i)).toBeVisible();
-    expect(screen.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
-    expect(screen.getByTestId("pinned-reference-pill")).toHaveTextContent(/Inspired by/i);
-    expect(screen.getByText(/Cross & Lion Forearm/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Forearm" })).toBeVisible();
-    expect(screen.getByRole("button", { name: /Full Day/i })).toBeVisible();
-    expect(screen.getByText(/Estimated Total/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Next: Pick Your Date/i })).toBeDisabled();
-    expect(screen.getByText(/Select a session size to see your estimate/i)).toBeVisible();
-    expect(screen.getByRole("navigation", { name: /Booking steps/i })).toHaveTextContent(/1\.\s*Scope/);
+    expect(screen.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
+    expect(screen.getByTestId("pinned-reference-pill")).toHaveTextContent(/Cross & Lion Forearm/i);
+    next();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Tell Miguel a little about it/i);
+    expect(screen.getByLabelText(/Your idea/i).focus).toHaveBeenCalled();
+    type(/Your idea/i, "A lion");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    next();
+    expect(screen.getByTestId("booking-step-2")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Forearm" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("requires placement + tier before continuing to Step 2", () => {
-    renderDrawer({ pinnedReference: null, initialPlacement: null, initialTier: null });
+  it("lets them start from a piece, or drop it", () => {
+    const onPinPiece = vi.fn();
+    const { unmount } = renderDrawer({ pinnedReference: null, pieces: [pinned], onPinPiece });
+    fireEvent.click(screen.getByRole("button", { name: /Start from Cross & Lion/i }));
+    expect(onPinPiece).toHaveBeenCalledWith(pinned);
+    unmount();
+    renderDrawer({ onPinPiece });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onPinPiece).toHaveBeenLastCalledWith(null);
+  });
+
+  it("says what is missing instead of a dead button", () => {
+    renderDrawer({ initialStep: 2, pinnedReference: null });
+    next();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Tap where it goes/i);
     fireEvent.click(screen.getByRole("button", { name: "Forearm" }));
-    expect(screen.getByText(/Select a session size to see your estimate/i)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /Full Day/i }));
-    expect(screen.getByText(/Estimated Total/i).parentElement).toHaveTextContent(/\$800–\$1,000/);
-    const next = screen.getByRole("button", { name: /Next: Pick Your Date/i });
-    expect(next).not.toBeDisabled();
-    fireEvent.click(next);
-    expect(screen.getByRole("heading", { name: /Pick Your Date/i })).toBeVisible();
-    expect(screen.getByTestId("booking-step-2")).toBeVisible();
-    expect(screen.getByText(/Tap an open date or toggle Flexible to continue/i)).toBeVisible();
+    next();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Set a size or pick a session/i);
+    fireEvent.click(screen.getByRole("button", { name: /^Full Day/ }));
+    next();
+    expect(screen.getByRole("heading", { name: "When?" })).toBeVisible();
+    next();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Pick a day/i);
   });
 
-  it("shows a preserved date pill on Step 1 and jumps to Step 2 from Change", () => {
-    renderDrawer({
-      selectedDate: "2026-12-22",
-      initialDate: "2026-12-22",
-      initialPlacement: "Forearm",
-      initialTier: pricing[1],
-    });
-    expect(screen.getByTestId("date-confirmation-pill")).toHaveTextContent(
-      /Date selected: Tue, Dec 22/i
-    );
-    expect(screen.getByRole("button", { name: /Next: Confirm Tue, Dec 22/i })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /Change date/i }));
-    expect(screen.getByTestId("booking-step-2")).toBeVisible();
+  it("suggests a session from the size until they choose one", () => {
+    renderDrawer({ initialStep: 2, initialTier: pricing[1] });
+    const size = screen.getByLabelText(/Size in inches/i);
+    fireEvent.change(size, { target: { value: "2" } });
+    expect(screen.getByText(/2 in is usually a small/i)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Full Day/ }));
+    fireEvent.change(size, { target: { value: "3" } });
+    expect(screen.getByRole("button", { name: /^Full Day/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("lets the labeled stepper jump back to a completed step", () => {
-    renderDrawer({
-      initialStep: 3,
-      initialPlacement: "Forearm",
-      initialTier: pricing[1],
-      initialFlexible: true,
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Back to step 1: Scope/i }));
-    expect(screen.getByTestId("booking-step-1")).toBeVisible();
-    expect(screen.getByTestId("date-confirmation-pill")).toHaveTextContent(/Flexible dates/i);
-  });
-
-  it("supports I'm flexible on dates and advances to Step 3", () => {
+  it("lists only real open days and starts each step at the top", () => {
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo as never;
     renderDrawer({
       initialStep: 2,
       initialPlacement: "Forearm",
       initialTier: pricing[1],
+      openDates: ["2026-12-01", "2026-12-22", "2027-01-05"],
     });
+    next();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(screen.queryByRole("button", { name: /Dec 1$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tue, Jan 5" }));
+    expect(onSelectDate).toHaveBeenCalledWith("2027-01-05");
+  });
+
+  it("goes on without a day when none are open", () => {
+    renderDrawer({ initialStep: 3, openDates: [] });
+    expect(screen.getByText(/No open days listed/i)).toBeVisible();
+    next();
+    expect(screen.getByTestId("booking-step-4")).toBeVisible();
+  });
+
+  it("supports flexible dates and jumping back to an earlier step", () => {
+    renderDrawer({ initialStep: 3, initialPlacement: "Forearm", initialTier: pricing[1] });
     const toggle = screen.getByRole("switch", { name: /flexible on dates/i });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("button", { name: /Next: Idea & Contact/i }));
-    expect(screen.getByRole("heading", { name: /Idea, Refs & Details/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Edit$/i })).toBeVisible();
+    next();
+    expect(screen.getByRole("heading", { name: /Who's asking/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Back to Idea/i }));
+    expect(screen.getByTestId("booking-step-1")).toBeVisible();
+  });
+
+  it("keeps what they typed when the drawer is closed and reopened", () => {
+    const props = {
+      onClose,
+      artistName: "Miguel",
+      artistSlug: "miguel",
+      pricing,
+      openDates: ["2026-12-22"],
+      selectedDate: null,
+      onSelectDate,
+      now: new Date("2026-12-19T12:00:00"),
+    };
+    const { rerender } = render(<BookingDrawer open {...props} />);
+    type(/Your idea/i, "A koi");
+    rerender(<BookingDrawer open={false} {...props} />);
+    rerender(<BookingDrawer open {...props} />);
+    expect(screen.getByLabelText(/Your idea/i)).toHaveValue("A koi");
   });
 
   it("Escape closes the drawer and restores focus to the trigger", () => {
@@ -179,31 +197,28 @@ describe("BookingDrawer", () => {
     btn.remove();
   });
 
-  it("submits Step 3 payload with placement, sessionTier, flexibleDates, pinnedReference", async () => {
+  it("submits placement, sessionTier, flexibleDates, pinnedReference", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ success: true }),
     });
 
     renderDrawer({
-      initialStep: 3,
+      initialStep: 1,
       initialPlacement: "Forearm",
       initialTier: pricing[1],
       initialFlexible: true,
       selectedDate: null,
     });
 
-    fireEvent.change(screen.getByLabelText(/Your Tattoo Idea/i), {
-      target: { value: "Black & grey lion" },
-    });
-    fireEvent.change(screen.getByLabelText(/Full Name/i), {
-      target: { value: "Alex Client" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Email/i), {
-      target: { value: "alex@example.test" },
-    });
+    type(/Your idea/i, "Black & grey lion");
+    next();
+    next();
+    next();
+    type(/Your name/i, "Alex Client");
+    type(/^Email/i, "alex@example.test");
 
-    fireEvent.click(screen.getByRole("button", { name: /Send Consultation Request/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [, init] = fetchMock.mock.calls.find((c) => String(c[0]).includes("/api/contact"))!;
@@ -221,36 +236,34 @@ describe("BookingDrawer", () => {
       title: "Cross & Lion Forearm",
       imageUrl: "/portfolio/a.jpg",
     });
-    await expect(screen.findByText(/Request sent/i)).resolves.toBeVisible();
+    await expect(screen.findByRole("heading", { name: /Miguel's got it/i })).resolves.toBeVisible();
     const recap = screen.getByTestId("booking-confirmation");
     expect(recap).toHaveTextContent(/Miguel/);
-    expect(recap).toHaveTextContent(/Flexible dates/);
+    expect(recap).toHaveTextContent(/Flexible/);
     expect(recap).toHaveTextContent(/Forearm/);
     expect(recap).toHaveTextContent(/Full Day/);
     expect(recap).toHaveTextContent(/alex@example.test/);
-    expect(recap).toHaveTextContent(/What happens next/i);
-    expect(recap).toHaveTextContent(/No payment today/i);
+    expect(recap).toHaveTextContent(/Nothing to pay today/i);
   });
 
-  it("shows accessible inline validation when Step 3 fields are missing", () => {
-    renderDrawer({
-      initialStep: 3,
-      initialPlacement: "Forearm",
-      initialTier: pricing[1],
-      initialFlexible: true,
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Send Consultation Request/i }));
-    expect(screen.getByText(/Please describe your tattoo idea/i)).toHaveAttribute("role", "alert");
-    expect(screen.getByText(/Please enter your full name/i)).toHaveAttribute("role", "alert");
+  it("shows inline errors for missing contact details", () => {
+    renderDrawer({ initialPlacement: "Forearm", initialTier: pricing[1], initialFlexible: true });
+    type(/Your idea/i, "A lion");
+    next();
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
+    expect(screen.getByText(/Please enter your name/i)).toHaveAttribute("role", "alert");
     expect(screen.getByText(/Please enter your email/i)).toHaveAttribute("role", "alert");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows honest empty pricing fallback without inventing tiers", () => {
-    renderDrawer({ pricing: [], pinnedReference: null });
-    expect(screen.getByText(/Pricing hasn't been published yet/i)).toBeVisible();
+    renderDrawer({ initialStep: 2, pricing: [], pinnedReference: null });
+    expect(screen.getByText(/hasn't listed prices/i)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Forearm" }));
-    expect(screen.getByRole("button", { name: /Next: Pick Your Date/i })).not.toBeDisabled();
+    next();
+    expect(screen.getByTestId("booking-step-3")).toBeVisible();
   });
 
   it("renders upload previews only from blob: object URLs", async () => {
@@ -258,7 +271,7 @@ describe("BookingDrawer", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 
     renderDrawer({
-      initialStep: 3,
+      initialStep: 1,
       initialPlacement: "Forearm",
       initialTier: pricing[1],
       initialFlexible: true,
@@ -285,38 +298,33 @@ describe("BookingDrawer", () => {
     );
 
     const { rerender } = renderDrawer({
-      initialStep: 3,
+      initialStep: 1,
       initialPlacement: "Forearm",
       initialTier: pricing[1],
       initialFlexible: true,
       selectedDate: null,
     });
 
-    fireEvent.change(screen.getByLabelText(/Your Tattoo Idea/i), {
-      target: { value: "Black & grey lion" },
-    });
-    fireEvent.change(screen.getByLabelText(/Full Name/i), {
-      target: { value: "Alex Client" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Email/i), {
-      target: { value: "alex@example.test" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Send Consultation Request/i }));
+    type(/Your idea/i, "Black & grey lion");
+    next();
+    next();
+    next();
+    type(/Your name/i, "Alex Client");
+    type(/^Email/i, "alex@example.test");
+    fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
     const closedProps = {
       onClose,
       artistName: "Miguel",
       artistSlug: "miguel",
-      location: "Austin, TX",
       pricing,
       openDates: ["2026-12-22"],
-      syncedLive: true,
       pinnedReference: pinned,
       selectedDate: null,
       onSelectDate,
       now: new Date("2026-12-19T12:00:00"),
-      initialStep: 3 as const,
+      initialStep: 1 as const,
       initialPlacement: "Forearm",
       initialTier: pricing[1],
       initialFlexible: true,
@@ -330,9 +338,9 @@ describe("BookingDrawer", () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText(/Request sent/i)).not.toBeInTheDocument();
+      expect(screen.queryByTestId("booking-confirmation")).not.toBeInTheDocument();
     });
-    expect(screen.getByLabelText(/Your Tattoo Idea/i)).toHaveValue("");
+    expect(screen.getByLabelText(/Your idea/i)).toHaveValue("");
   });
 });
 

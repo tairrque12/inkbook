@@ -147,3 +147,19 @@ div:has(> input[type="range"].opacity-0:focus-visible) {
 .sleeve:focus-visible img {
   transform: translateY(calc(var(--drop) - 5%));
 }
+
+/* On the black ticket, hover and focus have to go light. */
+.ticket .btn:hover {
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+}
+.ticket :focus-visible {
+  outline-color: rgb(var(--sheet));
+}
+
+/* Torn edge along the bottom of the booking ticket. */
+.ticket {
+  padding-bottom: 12px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+}

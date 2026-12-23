@@ -14,10 +14,10 @@ import {
   pieceDisplayPlacement,
   pieceDisplayTitle,
 } from "@/lib/piece-caption";
-import { buildRollingMonths, formatOpenDateChip } from "@/lib/live-availability";
+import { buildRollingMonths } from "@/lib/live-availability";
 import { localDateKey } from "./UpcomingDates";
 import { captureBookingRequestSubmitted } from "@/lib/posthog";
-import { MultiMonthCalendar } from "./MultiMonthCalendar";
+import { BookingTicket, PieceArt } from "./BookingTicket";
 import { recommendTier, zoneLabel, zonePlacement, type TattooBrief } from "@/lib/brief";
 import { BodyMap, type BodySpot } from "../BodyMap";
 import { SizeRuler } from "../SizeRuler";
@@ -36,22 +36,28 @@ const PLACEMENTS = [
   "Other",
 ] as const;
 
-export type BookingDrawerStep = 1 | 2 | 3;
+export type BookingDrawerStep = 1 | 2 | 3 | 4;
+
+const STEPS: { n: BookingDrawerStep; label: string }[] = [
+  { n: 1, label: "Idea" },
+  { n: 2, label: "Body" },
+  { n: 3, label: "Date" },
+  { n: 4, label: "You" },
+];
 
 export interface BookingDrawerProps {
   open: boolean;
   onClose: () => void;
   artistName: string;
   artistSlug: string;
-  location?: string;
   pricing?: PricingTier[];
   openDates: string[];
-  syncedLive?: boolean;
   availabilityLoading?: boolean;
   availabilityError?: boolean;
   pinnedReference?: PortfolioItem | null;
-  onClearPinned?: () => void;
-  onChangePinned?: () => void;
+  /** The artist's work, to start from. */
+  pieces?: PortfolioItem[];
+  onPinPiece?: (piece: PortfolioItem | null) => void;
   initialStep?: BookingDrawerStep;
   initialPlacement?: string | null;
   initialTier?: PricingTier | null;
@@ -70,39 +76,15 @@ function formatTierPrice(tier: PricingTier): string {
   if (/small/i.test(tier.label) && /^\$\d+$/.test(p)) return `${p} min`;
   if (/sleeve/i.test(tier.label)) {
     p = p.replace(/–\$/g, "–").replace(/-\$/g, "–");
-    if (!/\/ea/i.test(p)) p = `${p}/ea`;
+    p = `${p.replace(/\/ea/i, "")} a session`;
   }
   return p;
-}
-
-function formatTierMeta(tier: PricingTier): string {
-  const hours = tier.hours?.trim() ?? "";
-  const shortHours = hours
-    .replace(/\s*hours?/i, " hrs")
-    .replace(/\s*full day sessions?/i, "×")
-    .replace(/full day/i, "");
-  const dep = tier.deposit?.trim() ?? "";
-  const depShort = dep
-    ? /sleeve/i.test(tier.label)
-      ? `${dep.replace(/\s*deposit.*/i, "")} dep/ea`
-      : `${dep.replace(/\s*deposit.*/i, "")} dep.`
-    : "";
-  if (shortHours && depShort) return `${shortHours} · ${depShort}`;
-  return shortHours || depShort;
 }
 
 function chipClass(on: boolean): string {
   return `inline-flex min-h-11 items-center rounded-md border px-3.5 text-sm font-semibold transition-colors ${
     on ? "border-stencil bg-stencil text-white" : "border-ink/25 bg-sheet text-ink hover:border-stencil"
   }`;
-}
-
-function shortPrice(price: string): string {
-  return price
-    .replace(/\$(\d),(\d{3})/g, "$$$1k")
-    .replace(/\$(\d+)\s*[–-]\s*\$?(\d),(\d{3})/g, "$$$1–$$$2k")
-    .replace(/\/ea/i, "")
-    .trim();
 }
 
 function IconClose() {
@@ -127,15 +109,13 @@ export function BookingDrawer({
   onClose,
   artistName,
   artistSlug,
-  location,
   pricing,
   openDates,
-  syncedLive = false,
   availabilityLoading = false,
   availabilityError = false,
   pinnedReference = null,
-  onClearPinned,
-  onChangePinned,
+  pieces = [],
+  onPinPiece,
   initialStep = 1,
   initialPlacement = null,
   initialTier = null,
@@ -150,6 +130,8 @@ export function BookingDrawer({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<BookingDrawerStep>(initialStep);
@@ -180,14 +162,8 @@ export function BookingDrawer({
     name?: string;
     email?: string;
   }>({});
-  const [sentRecap, setSentRecap] = useState<{
-    artistName: string;
-    dateLabel: string;
-    placement: string;
-    tierLabel: string;
-    estimate: string;
-    email: string;
-  } | null>(null);
+  /** What is missing on this step, said when they try to go on. */
+  const [problem, setProblem] = useState<string | null>(null);
 
   const tiers = useMemo(
     () => pricing?.filter((t) => t.label?.trim() && t.price?.trim()) ?? [],
@@ -197,8 +173,14 @@ export function BookingDrawer({
   // Reset / sync only when the drawer opens (not when parent date/tier props change mid-flow)
   const wasOpen = useRef(false);
   const submitSession = useRef(0);
+  // Closing by accident must not cost them what they typed.
+  const draft = useRef<{ piece: string | null } | null>(null);
   useEffect(() => {
     if (!open) {
+      if (wasOpen.current) {
+        draft.current =
+          submitState === "success" || submitting ? null : { piece: pinnedReference?.id ?? null };
+      }
       wasOpen.current = false;
       submitSession.current += 1;
       setSubmitting(false);
@@ -208,31 +190,45 @@ export function BookingDrawer({
     if (wasOpen.current) return;
     wasOpen.current = true;
 
-    setStep(initialStep);
-    setPlacement(
-      initialPlacement ??
-        PLACEMENTS.find((p) => p === pieceDisplayPlacement(pinnedReference?.placement)) ?? null
-    );
-    setSelectedTier(initialTier);
-    setFlexible(initialFlexible);
-    if (initialDate) onSelectDate(initialDate);
+    const kept = draft.current;
+    draft.current = null;
     setSubmitState("idle");
     setSubmitError(null);
     setFieldErrors({});
-    setSentRecap(null);
+    setProblem(null);
+    setImageError(null);
+    setTryingOn(false);
+    if (initialDate) onSelectDate(initialDate);
+    const pinPlacement =
+      PLACEMENTS.find((p) => p === pieceDisplayPlacement(pinnedReference?.placement)) ?? null;
+
+    if (kept) {
+      const samePiece = kept.piece === (pinnedReference?.id ?? null);
+      if (!samePiece || initialImage) setStep(initialStep);
+      if (!samePiece && !spot) setPlacement(initialPlacement ?? pinPlacement ?? placement);
+      if (initialTier && !tierPicked) setSelectedTier(initialTier);
+      if (initialFlexible) setFlexible(true);
+      else if (initialDate) setFlexible(false);
+      if (initialImage) addImages([initialImage]);
+      return;
+    }
+
+    setStep(initialStep);
+    setPlacement(initialPlacement ?? pinPlacement);
+    setSelectedTier(initialTier);
+    setFlexible(initialFlexible);
     setSpot(null);
     setSizeInches(null);
-    setTierPicked(initialTier !== null);
+    // A session guessed from a piece still follows the size they set.
+    setTierPicked(initialTier !== null && !pinnedReference);
     setPalette(undefined);
     setCoverUp(false);
     setFirstTattoo(false);
-    setTryingOn(false);
     setRoomPath(null);
     setIdea("");
     setName("");
     setEmail("");
     setPhone("");
-    setImageError(null);
     setImages(initialImage ? [initialImage] : []);
     setImagePreviews((prev) => {
       prev.forEach((u) => URL.revokeObjectURL(u));
@@ -286,35 +282,48 @@ export function BookingDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, step, tryingOn]);
 
+  // Every step starts at its question, not wherever the last one was scrolled to.
+  const shown = submitState === "success" ? "sent" : step;
+  const lastShown = useRef(shown);
+  useEffect(() => {
+    if (lastShown.current === shown) return;
+    lastShown.current = shown;
+    scrollRef.current?.scrollTo?.({ top: 0 });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [shown]);
+
   const pinnedTitle = pinnedReference ? pieceDisplayTitle(pinnedReference) : null;
   const todayKey = localDateKey(now);
   const openSet = useMemo(
     () => new Set(openDates.filter((d) => d >= todayKey)),
     [openDates, todayKey]
   );
-  const months = useMemo(() => buildRollingMonths(openSet, now, 4), [openSet, now]);
-  const nextMonthWithOpen = useMemo(() => {
-    const afterFirst = months.slice(1).find((m) => m.openCount > 0);
-    return afterFirst ?? null;
-  }, [months]);
+  const months = useMemo(
+    () => buildRollingMonths(openSet, now, 12).filter((m) => m.openCount > 0),
+    [openSet, now]
+  );
+  const pickedDate = selectedDate && openSet.has(selectedDate) ? selectedDate : null;
+  // Nothing open to pick means the artist suggests the date.
+  const anyDate = flexible || (openSet.size === 0 && !availabilityLoading);
 
   const estimatePrice = selectedTier ? formatTierPrice(selectedTier) : null;
-  const estimateDeposit = selectedTier?.deposit?.trim() || null;
-  const canContinueStep1 = Boolean(placement && (tiers.length === 0 || selectedTier));
-  const canContinueStep2 = flexible || Boolean(selectedDate);
+  const deposit = selectedTier?.deposit?.replace(/\s*deposit.*/i, "").trim() || null;
 
   function pickSpot(next: BodySpot) {
     setSpot(next);
+    setProblem(null);
     setPlacement(zonePlacement(next.zone));
   }
 
   function pickPlacement(next: string) {
     setPlacement(next);
+    setProblem(null);
     if (spot && zonePlacement(spot.zone) !== next) setSpot(null);
   }
 
   function pickSize(inches: number) {
     setSizeInches(inches);
+    setProblem(null);
     // Follow the size until they choose a session themselves.
     if (!tierPicked) setSelectedTier(recommendTier(inches, tiers, placement));
   }
@@ -365,22 +374,58 @@ export function BookingDrawer({
     return urls;
   }
 
-  function validateStep3(): boolean {
-    const next: { idea?: string; name?: string; email?: string } = {};
-    if (!idea.trim()) next.idea = "Please describe your tattoo idea.";
-    if (!name.trim()) next.name = "Please enter your full name.";
+  function goTo(next: BookingDrawerStep) {
+    setProblem(null);
+    setStep(next);
+  }
+
+  function reveal(id: string) {
+    const el = document.getElementById(id);
+    el?.scrollIntoView?.({ block: "center" });
+    el?.focus({ preventScroll: true });
+  }
+
+  function goNext() {
+    if (step === 1) {
+      if (!idea.trim()) {
+        setFieldErrors({ idea: `Tell ${artistName} a little about it first.` });
+        return reveal("drawer-idea");
+      }
+      goTo(2);
+    } else if (step === 2) {
+      if (!placement) {
+        setProblem("Tap where it goes");
+        return reveal("drawer-body");
+      }
+      if (tiers.length > 0 && !selectedTier) {
+        setProblem("Set a size or pick a session");
+        return reveal("drawer-size");
+      }
+      goTo(3);
+    } else if (step === 3) {
+      if (!anyDate && !pickedDate) return setProblem("Pick a day, or say you're flexible");
+      goTo(4);
+    }
+  }
+
+  function validateContact(): boolean {
+    const next: { name?: string; email?: string } = {};
+    if (!name.trim()) next.name = "Please enter your name.";
     if (!email.trim()) next.email = "Please enter your email.";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      next.email = "Please enter a valid email address.";
+      next.email = "Please check your email address.";
     }
     setFieldErrors(next);
+    if (next.name) reveal("drawer-name");
+    else if (next.email) reveal("drawer-email");
     return Object.keys(next).length === 0;
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting || uploading) return;
-    if (!validateStep3()) return;
+    if (!idea.trim()) return goTo(1);
+    if (!validateContact()) return;
     const session = submitSession.current;
     setSubmitting(true);
     setUploading(true);
@@ -404,8 +449,8 @@ export function BookingDrawer({
           placement: placement || undefined,
           sessionTier,
           budget: sessionTier,
-          preferredDate: flexible ? null : selectedDate,
-          flexibleDates: flexible,
+          preferredDate: anyDate ? null : pickedDate,
+          flexibleDates: anyDate,
           artistSlug,
           message: "",
           pinnedReference: pinnedReference
@@ -433,18 +478,6 @@ export function BookingDrawer({
       setRoomPath(result?.roomPath ?? null);
       // Zero-PII conversion event — artist slug only (no client email/name/phone/notes).
       captureBookingRequestSubmitted({ slug: artistSlug });
-      setSentRecap({
-        artistName,
-        dateLabel: flexible
-          ? "Flexible dates"
-          : selectedDate
-            ? formatNextOpenDate(selectedDate)
-            : "Date to be confirmed",
-        placement: spot ? zoneLabel(spot.zone, spot.view) : placement || "Placement to confirm",
-        tierLabel: selectedTier?.label || "Quote after review",
-        estimate: estimatePrice || "Quote after review",
-        email: email.trim(),
-      });
       setSubmitState("success");
       imagePreviews.forEach((u) => URL.revokeObjectURL(u));
       setImages([]);
@@ -463,359 +496,186 @@ export function BookingDrawer({
 
   if (!open) return null;
 
-  const stepMeta =
-    step === 1
-      ? { kicker: "Step 1 of 3", title: "Scope & Estimate" }
+  const sent = submitState === "success";
+  const busy = submitting || uploading;
+  const facts = {
+    idea: idea.trim(),
+    where: spot ? zoneLabel(spot.zone, spot.view) : placement,
+    size: sizeInches ? `${sizeInches} in` : null,
+    session: selectedTier?.label ?? null,
+    date: anyDate ? "Flexible" : pickedDate ? formatNextOpenDate(pickedDate) : null,
+    price: estimatePrice,
+  };
+  const heading = sent
+    ? `${artistName}'s got it`
+    : step === 1
+      ? "What are you getting?"
       : step === 2
-        ? { kicker: "Step 2 of 3", title: "Pick Your Date" }
-        : { kicker: "Step 3 of 3", title: "Idea, Refs & Details" };
-
-  const summaryLeft = [
-    selectedTier?.label,
-    placement,
-    flexible ? "Flexible dates" : selectedDate ? formatNextOpenDate(selectedDate) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const depositAmount = estimateDeposit?.replace(/\s*deposit.*/i, "").trim() || "$100";
-  const dateChoiceLabel = flexible
-    ? "Flexible dates"
-    : selectedDate
-      ? formatNextOpenDate(selectedDate)
-      : null;
-  const step1Cta = !canContinueStep1
-    ? "Next: Pick Your Date →"
-    : flexible
-      ? "Next: Confirm Flexible Dates →"
-      : selectedDate
-        ? `Next: Confirm ${formatNextOpenDate(selectedDate)} →`
-        : "Next: Pick Your Date →";
-  const step1Hint = !placement
-    ? "Select a placement to continue"
-    : tiers.length > 0 && !selectedTier
-      ? "Select a session size to see your estimate"
-      : null;
-  const pinnedSrc = pinnedReference ? safeImageSrc(pinnedReference.imageUrl) : undefined;
-  const stepper = [
-    { n: 1 as const, label: "Scope" },
-    { n: 2 as const, label: "Date" },
-    { n: 3 as const, label: "Details" },
-  ];
+        ? "Where and how big?"
+        : step === 3
+          ? "When?"
+          : "Who's asking?";
+  const ticket = <BookingTicket artistName={artistName} facts={facts} />;
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/60 p-0 sm:items-center sm:p-6"
-      role="presentation"
-      data-testid="booking-drawer-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-[70] bg-paper" role="presentation">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="booking-drawer"
-        className="flex h-[min(100dvh,900px)] w-full max-w-[560px] flex-col overflow-hidden rounded-t-md bg-paper sm:h-auto sm:max-h-[92dvh] sm:rounded-md"
-        onClick={(e) => e.stopPropagation()}
+        className={`flex h-[100dvh] ${sent ? "bg-sun" : "bg-paper"}`}
       >
-        <div className="shrink-0 border-b border-ink/10 px-4 pb-2.5 pt-3">
-          <nav
-            aria-label="Booking steps"
-            hidden={submitState === "success"}
-            className={submitState === "success" ? "hidden" : "mb-3 grid grid-cols-3 gap-1.5"}
-          >
-            {stepper.map(({ n, label }) => {
-              const completed = n < step;
-              const current = n === step;
-              const canJump = completed;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  disabled={!canJump}
-                  aria-current={current ? "step" : undefined}
-                  aria-label={
-                    completed
-                      ? `Back to step ${n}: ${label}`
-                      : `Step ${n}: ${label}`
-                  }
-                  onClick={() => {
-                    if (canJump) setStep(n);
-                  }}
-                  className="flex min-h-11 flex-col items-stretch justify-center gap-1 disabled:cursor-default"
-                >
-                  <span
-                    className={`h-[3.5px] rounded-full ${
-                      n <= step ? "bg-stencil" : "bg-line"
-                    }`}
-                  />
-                  <span
-                    className={`text-xs font-semibold ${
-                      current || completed ? "text-stencil" : "text-graphite"
-                    }`}
-                  >
-                    {completed ? "✓ " : `${n}. `}
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-          <div className="flex items-center justify-between gap-2.5">
-            {step > 1 && submitState !== "success" ? (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="mx-auto flex w-full max-w-[760px] shrink-0 items-center gap-3 px-4 pt-3 sm:px-8 sm:pt-6">
+            {step > 1 && !sent && (
               <button
                 type="button"
-                aria-label={`Back to step ${step - 1}`}
-                onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink/25 bg-sheet text-ink"
+                aria-label="Back"
+                onClick={() => goTo((step - 1) as BookingDrawerStep)}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center bg-sheet text-ink hover:bg-ink hover:text-white"
               >
                 <IconBack />
               </button>
-            ) : (
-              null
             )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-stencil">
-                {submitState === "success" ? null : stepMeta.kicker}
-              </p>
-              <h2 id={titleId} className="font-display text-[36px] font-semibold leading-[0.92] text-ink">
-                {submitState === "success" ? "Request sent" : stepMeta.title}
-              </h2>
-            </div>
+            {sent ? (
+              <span className="flex-1" />
+            ) : (
+              <nav aria-label="Booking steps" className="grid flex-1 grid-cols-4 gap-1.5">
+                {STEPS.map(({ n, label }) => (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={n >= step}
+                    aria-current={n === step ? "step" : undefined}
+                    aria-label={n < step ? `Back to ${label}` : `Step ${n} of 4: ${label}`}
+                    onClick={() => goTo(n)}
+                    className="flex min-h-11 flex-col justify-center gap-1 text-left disabled:cursor-default"
+                  >
+                    <span className={`h-1.5 ${n <= step ? "bg-ink" : "bg-ink/20"}`} />
+                    <span className={`text-xs ${n === step ? "font-bold text-ink" : "font-medium text-graphite"}`}>{label}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
             <button
               ref={closeRef}
               type="button"
-              aria-label="Close booking drawer"
+              aria-label="Close booking"
               onClick={onClose}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink/25 bg-sheet text-ink"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center bg-sheet text-ink hover:bg-ink hover:text-white"
             >
               <IconClose />
             </button>
           </div>
-        </div>
 
-        {submitState === "success" ? (
-          <div
-            className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-6"
-            data-testid="booking-confirmation"
-          >
-            <p className="text-base text-ink">
-              {artistName} will come back with a price and a date. No payment today.
-            </p>
-            {sentRecap && (
-              <dl className="mt-1 w-full rounded-md border border-ink/10 bg-sheet px-4 py-3 text-left text-sm">
-                <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-graphite">Artist</dt>
-                  <dd className="font-semibold text-ink">{sentRecap.artistName}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-graphite">Date</dt>
-                  <dd className="font-semibold text-ink">{sentRecap.dateLabel}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-graphite">Placement</dt>
-                  <dd className="font-semibold text-ink">{sentRecap.placement}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-graphite">Session</dt>
-                  <dd className="font-semibold text-ink">
-                    {sentRecap.tierLabel} · {sentRecap.estimate}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 py-1">
-                  <dt className="text-graphite">Email</dt>
-                  <dd className="truncate font-semibold text-ink">{sentRecap.email}</dd>
-                </div>
-              </dl>
-            )}
-            <div className="w-full rounded-md border border-line bg-sheet px-3 py-2.5 text-left">
-              <p className="mb-1.5 text-xs font-bold text-stencil">
-                What happens next
-              </p>
-              <ol className="flex flex-col gap-1.5 text-[13px] text-graphite">
-                <li>1. {artistName} reads your brief and sends back a price and a date.</li>
-                <li>2. You accept it on your request page. The deposit comes after that.</li>
-                <li>3. Deposit in, date locked, prep notes on the same page.</li>
-              </ol>
-            </div>
-            {roomPath && (
-              <a href={roomPath} className="btn btn-primary mt-2 w-full">
-                Open your request page
-              </a>
-            )}
-            {roomPath && (
-              <p className="text-sm text-graphite">
-                Save that page. It&apos;s where the offer, messages and booking all live.
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className={`btn w-full ${roomPath ? "btn-line" : "btn-primary mt-2"}`}
-            >
-              Done
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5">
-              {step === 1 && (
-                <div className="flex flex-col gap-4" data-testid="booking-step-1">
-                  {dateChoiceLabel && (
-                    <div
-                      data-testid="date-confirmation-pill"
-                      className="flex items-center justify-between gap-2 rounded-md border border-stencil/30 bg-sheet px-3 py-2"
-                    >
-                      <p className="min-w-0 truncate text-sm font-semibold text-ink">
-                        {flexible
-                          ? "Flexible dates"
-                          : `Date selected: ${dateChoiceLabel}`}
-                      </p>
-                      <button
-                        type="button"
-                        aria-label="Change date"
-                        onClick={() => setStep(2)}
-                        className="inline-flex min-h-11 items-center px-2 text-xs font-semibold text-stencil"
-                      >
-                        Change
-                      </button>
+          <div ref={scrollRef} data-testid="booking-scroll" className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
+              <h2
+                id={titleId}
+                ref={headingRef}
+                tabIndex={-1}
+                className="mb-6 font-display text-[clamp(3.9rem,9vw,7rem)] leading-[0.88] text-ink outline-none [text-wrap:balance]"
+              >
+                {heading}
+              </h2>
+
+              {sent && (
+                <div data-testid="booking-confirmation" className="flex max-w-[520px] flex-col gap-6">
+                  <p className="text-lg font-medium leading-snug">
+                    You&apos;ll get a price and a date at <strong className="break-words">{email.trim()}</strong>. Nothing to
+                    pay today.
+                  </p>
+                  {roomPath && (
+                    <div>
+                      <a href={roomPath} className="btn min-h-[60px] w-full bg-ink text-lg text-white hover:bg-stencil-deep">
+                        Open your request page
+                      </a>
+                      <p className="mt-2 text-sm font-medium">Save it. The offer, messages and booking all live there.</p>
                     </div>
                   )}
-                  {pinnedReference && (
-                    <div
-                      data-testid="pinned-reference-pill"
-                      className="flex items-center gap-2.5 rounded-md border border-stencil/30 bg-sheet p-2 pl-2"
-                    >
-                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md bg-sheet">
-                        {pinnedSrc ? (
-                          <Image
-                            src={pinnedSrc}
-                            alt={pinnedTitle || "Pinned portfolio reference"}
-                            fill
-                            sizes="44px"
-                            className="object-cover object-[center_20%]"
-                          />
-                        ) : null}
+                  {ticket}
+                  <button type="button" onClick={onClose} className="btn btn-line w-full">
+                    Back to {artistName}&apos;s page
+                  </button>
+                </div>
+              )}
+
+              {!sent && step === 1 && (
+                <div className="flex flex-col gap-8" data-testid="booking-step-1">
+                  {pinnedReference ? (
+                    <div data-testid="pinned-reference-pill" className="flex items-end gap-4 border-b-2 border-ink">
+                      <PieceArt piece={pinnedReference} className="h-[150px] w-[104px] shrink-0 lg:h-[190px] lg:w-[130px]" />
+                      <div className="min-w-0 flex-1 pb-3">
+                        <p className="text-sm font-medium text-graphite">Starting from</p>
+                        <p className="text-xl font-bold leading-tight text-ink">{pinnedTitle || "Portfolio piece"}</p>
+                        <button
+                          type="button"
+                          onClick={() => onPinPiece?.(null)}
+                          className="-ml-1 inline-flex min-h-11 items-center px-1 text-sm font-semibold underline underline-offset-4"
+                        >
+                          {pieces.length > 1 ? "Pick another" : "Remove"}
+                        </button>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-stencil">
-                          Inspired by
-                        </p>
-                        <p className="truncate text-sm font-semibold text-ink">
-                          {pinnedTitle || "Portfolio piece"}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClearPinned?.();
-                          onChangePinned?.();
-                        }}
-                        className="inline-flex min-h-11 min-w-14 items-center justify-center px-2.5 text-xs font-semibold text-graphite"
-                      >
-                        Change
-                      </button>
                     </div>
-                  )}
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold text-ink">Where on your body?</h3>
-                    </div>
-                    <BodyMap value={spot} onChange={pickSpot} />
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {PLACEMENTS.map((p) => {
-                        const on = placement === p;
-                        return (
-                          <button
-                            key={p}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => pickPlacement(p)}
-                            className={chipClass(on)}
-                          >
-                            {p}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="mb-2 text-base font-semibold text-ink">How big?</h3>
-                    <SizeRuler value={sizeInches} onChange={pickSize} />
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold text-ink">Session</h3>
-                      <span className="text-[13px] font-medium text-graphite">
-                        {tiers.length ? `${artistName}'s tiers` : "Quote after review"}
-                      </span>
-                    </div>
-                    {tiers.length === 0 ? (
-                      <p role="status" className="rounded-md border border-ink/10 bg-sheet px-4 py-3 text-sm text-graphite">
-                        Pricing hasn&apos;t been published yet. {artistName} will confirm your quote
-                        after reviewing your idea.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {tiers.map((tier) => {
-                          const on = selectedTier?.label === tier.label;
+                  ) : pieces.length > 0 ? (
+                    <div>
+                      <h3 className="mb-2.5 text-lg font-bold">Start from a piece you like</h3>
+                      <ul className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:-mx-8 sm:px-8">
+                        {pieces.map((piece) => {
+                          const src = safeImageSrc(piece.imageUrl);
+                          if (!src) return null;
                           return (
-                            <button
-                              key={tier.label}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => {
-                                setSelectedTier(tier);
-                                setTierPicked(true);
-                              }}
-                              className={`relative flex min-h-[92px] flex-col justify-between rounded-md border px-3 py-2.5 text-left ${
-                                on
-                                  ? "border-[1.5px] border-stencil bg-sun"
-                                  : "border-ink/25 bg-sheet"
-                              }`}
-                            >
-                              {on && (
-                                <span
-                                  className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-md bg-stencil"
-                                  aria-hidden
-                                >
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3">
-                                    <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-                                  </svg>
-                                </span>
-                              )}
-                              <div>
-                                <p className="text-sm font-bold text-ink">{tier.label}</p>
-                                <p className="mt-0.5 text-[13.5px] font-bold text-stencil">
-                                  {formatTierPrice(tier)}
-                                </p>
-                              </div>
-                              <p className="mt-1 text-xs text-graphite">{formatTierMeta(tier)}</p>
-                            </button>
+                            <li key={piece.id} className="shrink-0">
+                              <button
+                                type="button"
+                                aria-label={`Start from ${pieceDisplayTitle(piece) || "this piece"}`}
+                                onClick={() => {
+                                  onPinPiece?.(piece);
+                                  if (!spot && !placement) {
+                                    setPlacement(PLACEMENTS.find((p) => p === pieceDisplayPlacement(piece.placement)) ?? null);
+                                  }
+                                }}
+                                className="relative block h-[132px] w-[100px] overflow-hidden bg-sheet outline-offset-2 hover:outline hover:outline-4 hover:outline-ink"
+                              >
+                                <Image src={src} alt="" fill sizes="100px" className="object-cover" />
+                              </button>
+                            </li>
                           );
                         })}
-                      </div>
-                    )}
-                    {sizeInches && !tierPicked && selectedTier && (
-                      <p className="mt-2 text-sm font-semibold text-stencil">
-                        {selectedTier.label} is the usual fit for {sizeInches} in.
-                      </p>
-                    )}
-                    <p className="mt-2 text-sm leading-relaxed text-graphite">
-                      Not sure which session fits? Pick your best guess — {artistName} confirms exact
-                      timing &amp; quote after reviewing your idea.
-                    </p>
-                  </div>
+                      </ul>
+                    </div>
+                  ) : null}
 
                   <div>
-                    <h3 className="mb-2 text-base font-semibold text-ink">Anything {artistName} should know?</h3>
-                    <div className="flex flex-wrap gap-2">
+                    <label htmlFor="drawer-idea" className="mb-2.5 block text-lg font-bold">
+                      Your idea
+                    </label>
+                    <textarea
+                      id="drawer-idea"
+                      required
+                      rows={4}
+                      value={idea}
+                      aria-invalid={Boolean(fieldErrors.idea)}
+                      aria-describedby={fieldErrors.idea ? "drawer-idea-error" : undefined}
+                      onChange={(e) => {
+                        setIdea(e.target.value);
+                        if (fieldErrors.idea) setFieldErrors({});
+                      }}
+                      placeholder={
+                        pinnedReference
+                          ? "What would you keep, and what would you change?"
+                          : "A koi up the forearm, heavy black, room for a name"
+                      }
+                      className="resize-none !text-lg"
+                    />
+                    {fieldErrors.idea && (
+                      <p id="drawer-idea-error" className="mt-2 inline-block bg-ink px-2.5 py-1 font-semibold text-white" role="alert">
+                        {fieldErrors.idea}
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {(["black-grey", "color"] as const).map((p) => (
                         <button
                           key={p}
@@ -835,425 +695,305 @@ export function BookingDrawer({
                       </button>
                     </div>
                   </div>
+
+                  <div>
+                    <h3 className="mb-2.5 text-lg font-bold">
+                      Photos <span className="font-medium text-graphite">if you have them, up to {MAX_IMAGES}</span>
+                    </h3>
+                    {imagePreviews.length > 0 && (
+                      <div className="mb-2.5 flex flex-wrap gap-2.5">
+                        {imagePreviews.map((src, i) => {
+                          const previewSrc = safeImageSrc(src);
+                          if (!previewSrc || !previewSrc.startsWith("blob:")) return null;
+                          return (
+                            <div key={previewSrc} className="relative h-28 w-28 overflow-hidden bg-sheet">
+                              <Image src={previewSrc} alt={`Upload ${i + 1}`} fill sizes="112px" unoptimized className="object-cover" />
+                              <button
+                                type="button"
+                                aria-label={`Remove image ${i + 1}`}
+                                onClick={() => removeImage(i)}
+                                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center bg-ink text-lg text-white"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {images.length < MAX_IMAGES && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label className="btn min-h-[64px] cursor-pointer bg-sheet px-3 text-center focus-within:outline focus-within:outline-2 focus-within:outline-ink hover:bg-ink hover:text-white">
+                          Add photos
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            multiple
+                            className="sr-only"
+                            onChange={(e) => addImages(Array.from(e.target.files ?? []))}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setTryingOn(true)}
+                          className="btn min-h-[64px] bg-sheet px-3 text-center hover:bg-ink hover:text-white"
+                        >
+                          Try it on my body
+                        </button>
+                      </div>
+                    )}
+                    {imageError && (
+                      <p className="mt-2 font-semibold text-alarm" role="alert">
+                        {imageError}
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {step === 2 && (
-                <div className="flex flex-col gap-3.5" data-testid="booking-step-2">
-                  <MultiMonthCalendar
-                    artistName={artistName}
-                    location={location}
-                    openDates={openDates}
-                    selectedDate={selectedDate}
-                    onSelectDate={(d) => {
-                      setFlexible(false);
-                      onSelectDate(d);
-                    }}
-                    onRequestFlexible={() => setFlexible(true)}
-                    syncedLive={syncedLive}
-                    loading={availabilityLoading}
-                    error={availabilityError}
-                    now={now}
-                    embedded
-                  />
-
-                  {nextMonthWithOpen && nextMonthWithOpen.openDates.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2" data-testid="next-month-quick-jumps">
-                      <span className="text-[13px] font-semibold text-graphite whitespace-nowrap">
-                        {nextMonthWithOpen.label} open:
-                      </span>
-                      {nextMonthWithOpen.openDates.map((d) => (
+              {!sent && step === 2 && (
+                <div className="flex flex-col gap-8" data-testid="booking-step-2">
+                  <div id="drawer-body" tabIndex={-1} className="outline-none">
+                    <BodyMap value={spot} onChange={pickSpot} />
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {PLACEMENTS.map((p) => (
                         <button
-                          key={d}
+                          key={p}
                           type="button"
-                          onClick={() => {
-                            setFlexible(false);
-                            onSelectDate(d);
-                          }}
-                          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-stencil bg-sheet px-2.5 text-xs font-semibold text-ink"
+                          aria-pressed={placement === p}
+                          onClick={() => pickPlacement(p)}
+                          className={chipClass(placement === p)}
                         >
-                          {formatOpenDateChip(d)}
+                          {p}
                         </button>
                       ))}
                     </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-3 rounded-md border border-ink/10 bg-sheet px-3 py-2.5">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">I&apos;m flexible on dates</p>
-                      <p className="text-xs text-graphite">
-                        Let {artistName} suggest nearby openings
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={flexible}
-                      aria-label="I'm flexible on dates"
-                      onClick={() => setFlexible((v) => !v)}
-                      className="inline-flex h-11 w-[50px] shrink-0 items-center justify-end"
-                    >
-                      <span
-                        className={`flex h-[26px] w-[46px] items-center rounded-full border p-0.5 transition-colors ${
-                          flexible
-                            ? "justify-end border-stencil bg-stencil"
-                            : "justify-start border-ink/25 bg-line"
-                        }`}
-                      >
-                        <span
-                          className={`h-5 w-5 rounded-full ${flexible ? "bg-paper" : "bg-ink"}`}
-                        />
-                      </span>
-                    </button>
                   </div>
 
-                  <p className="text-center text-[13px] leading-relaxed text-graphite">
-                    Requesting a date doesn&apos;t lock it yet — {artistName} confirms first.
-                  </p>
+                  <div id="drawer-size" tabIndex={-1} className="outline-none">
+                    <SizeRuler value={sizeInches} onChange={pickSize} />
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-bold">
+                      {sizeInches && !tierPicked && selectedTier
+                        ? `${sizeInches} in is usually a ${selectedTier.label.toLowerCase()}`
+                        : "Session"}
+                    </h3>
+                    {tiers.length === 0 ? (
+                      <p role="status" className="mt-1 text-graphite">
+                        {artistName} hasn&apos;t listed prices. You&apos;ll get a quote with your offer.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mb-2.5 text-graphite">A best guess is fine. {artistName} sets the final price.</p>
+                        <div className="flex flex-col gap-1.5">
+                          {tiers.map((tier) => {
+                            const on = selectedTier?.label === tier.label;
+                            return (
+                              <button
+                                key={tier.label}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => {
+                                  setSelectedTier(tier);
+                                  setTierPicked(true);
+                                  setProblem(null);
+                                }}
+                                className={`flex min-h-[64px] items-center justify-between gap-4 px-4 py-2.5 text-left ${
+                                  on ? "bg-sun" : "bg-sheet hover:bg-sun/40"
+                                }`}
+                              >
+                                <span>
+                                  <span className="block text-lg font-bold leading-tight">{tier.label}</span>
+                                  {tier.hours && <span className="block text-sm text-graphite">{tier.hours}</span>}
+                                </span>
+                                <span className="text-right font-bold">{formatTierPrice(tier)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {step === 3 && (
+              {!sent && step === 3 && (
+                <div className="flex flex-col gap-7" data-testid="booking-step-3">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={anyDate}
+                    aria-label="I'm flexible on dates"
+                    onClick={() => {
+                      setFlexible((v) => !v);
+                      setProblem(null);
+                    }}
+                    className={`flex min-h-[72px] items-center justify-between gap-4 px-4 py-3 text-left ${anyDate ? "bg-sun" : "bg-sheet hover:bg-sun/40"}`}
+                  >
+                    <span>
+                      <span className="block text-lg font-bold leading-tight">I&apos;m flexible</span>
+                      <span className="block text-sm text-graphite">{artistName} picks a day and you say yes or no</span>
+                    </span>
+                    <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 border-ink ${anyDate ? "bg-ink text-white" : ""}`}>
+                      {anyDate ? "✓" : ""}
+                    </span>
+                  </button>
+
+                  {availabilityLoading && months.length === 0 ? (
+                    <p role="status">Checking {artistName}&apos;s open days…</p>
+                  ) : months.length === 0 ? (
+                    <p role="status">
+                      {availabilityError ? "We couldn't load the open days" : "No open days listed right now"}, so {artistName} will
+                      suggest one.
+                    </p>
+                  ) : (
+                    <>
+                      {availabilityError && (
+                        <p role="status" className="font-semibold">
+                          We couldn&apos;t check for changes just now, so these days may have moved.
+                        </p>
+                      )}
+                      {months.map((m) => (
+                        <div key={m.key}>
+                          <h3 className="mb-2.5 text-lg font-bold">
+                            {new Date(m.year, m.month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                          </h3>
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                            {m.openDates.map((d) => {
+                              const day = new Date(`${d}T12:00:00`);
+                              const on = !anyDate && pickedDate === d;
+                              return (
+                                <button
+                                  key={d}
+                                  type="button"
+                                  aria-label={formatNextOpenDate(d)}
+                                  aria-pressed={on}
+                                  onClick={() => {
+                                    setFlexible(false);
+                                    setProblem(null);
+                                    onSelectDate(d);
+                                  }}
+                                  className={`flex min-h-[104px] flex-col items-center justify-center ${on ? "bg-sun" : "bg-sheet hover:bg-sun/40"}`}
+                                >
+                                  <span className="text-sm font-semibold">
+                                    {day.toLocaleDateString("en-US", { weekday: "short" })}
+                                  </span>
+                                  <span className="font-display text-[60px] leading-[0.92]">{day.getDate()}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  <p className="text-graphite">Asking for a day doesn&apos;t lock it. {artistName} confirms first.</p>
+                </div>
+              )}
+
+              {!sent && step === 4 && (
                 <form
                   id="booking-drawer-form"
                   onSubmit={handleSubmit}
                   noValidate
-                  className="flex flex-col gap-4"
-                  data-testid="booking-step-3"
+                  className="flex max-w-[520px] flex-col gap-5"
+                  data-testid="booking-step-4"
                 >
-                  <div className="flex items-center justify-between gap-2 rounded-md border border-line bg-sheet px-3.5 py-1 text-sm font-semibold text-ink">
-                    <span className="min-w-0 truncate">{summaryLeft || "Your request"}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      {estimatePrice && (
-                        <span className="text-stencil">{shortPrice(estimatePrice)}</span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setStep(1)}
-                        className="inline-flex min-h-11 items-center text-xs font-semibold text-stencil"
-                      >
-                        Edit
-                      </button>
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="drawer-idea" className="mb-1.5 block text-sm font-semibold text-ink">
-                      Your Tattoo Idea <span className="text-stencil">*</span>
-                    </label>
-                    <textarea
-                      id="drawer-idea"
-                      required
-                      rows={4}
-                      value={idea}
-                      aria-invalid={Boolean(fieldErrors.idea)}
-                      onChange={(e) => {
-                        setIdea(e.target.value);
-                        if (fieldErrors.idea) setFieldErrors((prev) => ({ ...prev, idea: undefined }));
-                      }}
-                      placeholder={`Tell ${artistName} what you have in mind, style details, or if it's a cover-up...`}
-                      className="resize-none"
-                    />
-                    {fieldErrors.idea && (
-                      <p className="mt-1.5 text-xs text-alarm" role="alert">
-                        {fieldErrors.idea}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="mb-1.5 text-sm font-semibold text-ink">
-                      Reference Images{" "}
-                      <span className="font-medium text-graphite">
-                        ({pinnedReference ? "1 pinned · " : ""}up to 3, 10MB each)
-                      </span>
-                    </p>
-                    <div className="flex gap-2.5">
-                      {pinnedReference && (
-                        <div className="relative h-[88px] w-[72px] shrink-0 overflow-hidden rounded-md border border-stencil/40">
-                          {pinnedSrc ? (
-                            <Image
-                              src={pinnedSrc}
-                              alt={pinnedTitle || "Pinned reference"}
-                              fill
-                              sizes="72px"
-                              className="object-cover"
-                            />
-                          ) : null}
-                          <span className="absolute inset-x-0 bottom-0 bg-stencil/95 py-0.5 text-center text-xs font-bold text-white">
-                            Pinned
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-2">
-                        {imagePreviews.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {imagePreviews.map((src, i) => {
-                              const previewSrc = safeImageSrc(src);
-                              if (!previewSrc || !previewSrc.startsWith("blob:")) return null;
-                              return (
-                              <div key={previewSrc} className="relative h-16 w-16 overflow-hidden rounded-md border border-ink/15">
-                                <Image
-                                  src={previewSrc}
-                                  alt={`Upload ${i + 1}`}
-                                  fill
-                                  sizes="64px"
-                                  unoptimized
-                                  className="object-cover"
-                                />
-                                <button
-                                  type="button"
-                                  aria-label={`Remove image ${i + 1}`}
-                                  onClick={() => removeImage(i)}
-                                  className="absolute right-0.5 top-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-paper/90 text-xs text-ink"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                        {images.length < MAX_IMAGES && (
-                          <label className="flex min-h-[72px] cursor-pointer items-center gap-2.5 rounded-md border border-dashed border-ink/25 bg-sheet px-3 py-2">
-                            <span className="text-stencil" aria-hidden>
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <line x1="12" y1="5" x2="12" y2="19" strokeLinecap="round" />
-                                <line x1="5" y1="12" x2="19" y2="12" strokeLinecap="round" />
-                              </svg>
-                            </span>
-                            <span>
-                              <span className="block text-sm font-semibold text-ink">
-                                Add up to {MAX_IMAGES} photos
-                              </span>
-                              <span className="block text-xs text-graphite">
-                                JPEG, PNG, or WebP · 10MB max
-                              </span>
-                            </span>
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              multiple
-                              className="sr-only"
-                              onChange={(e) => addImages(Array.from(e.target.files ?? []))}
-                            />
-                          </label>
-                        )}
-                        {images.length < MAX_IMAGES && (
-                          <button type="button" onClick={() => setTryingOn(true)} className="btn btn-line w-full">
-                            Try it on your own photo
-                          </button>
-                        )}
-                        {imageError && <p className="text-xs text-alarm">{imageError}</p>}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="mb-1.5 text-sm font-semibold text-ink">
-                      Contact Details{" "}
-                      <span className="font-medium text-graphite">(No account required)</span>
-                    </p>
-                    <div className="flex flex-col gap-2">
-                      <input
-                        type="text"
-                        required
-                        aria-label="Full Name"
-                        aria-invalid={Boolean(fieldErrors.name)}
-                        placeholder="Full Name *"
-                        value={name}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                        }}
-                        className="min-h-12"
-                      />
-                      {fieldErrors.name && (
-                        <p className="text-xs text-alarm" role="alert">
-                          {fieldErrors.name}
-                        </p>
-                      )}
-                      <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["name", "Your name", "text", "name", name, setName],
+                      ["email", "Email", "email", "email", email, setEmail],
+                      ["phone", "Phone (optional)", "tel", "tel", phone, setPhone],
+                    ] as const
+                  ).map(([key, label, type, autoComplete, value, set]) => {
+                    const error = key === "phone" ? undefined : fieldErrors[key];
+                    return (
+                      <div key={key}>
+                        <label htmlFor={`drawer-${key}`} className="mb-2 block text-lg font-bold">
+                          {label}
+                        </label>
                         <input
-                          type="email"
-                          required
-                          aria-label="Email"
-                          aria-invalid={Boolean(fieldErrors.email)}
-                          placeholder="Email *"
-                          value={email}
+                          id={`drawer-${key}`}
+                          type={type}
+                          autoComplete={autoComplete}
+                          required={key !== "phone"}
+                          value={value}
+                          aria-invalid={Boolean(error)}
+                          aria-describedby={error ? `drawer-${key}-error` : undefined}
                           onChange={(e) => {
-                            setEmail(e.target.value);
-                            if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                            set(e.target.value);
+                            if (error) setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
                           }}
-                          className="min-h-12"
+                          className="min-h-[56px] !text-lg"
                         />
-                        <input
-                          type="tel"
-                          aria-label="Phone (optional)"
-                          placeholder="Phone (optional)"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          className="min-h-12"
-                        />
+                        {error && (
+                          <p id={`drawer-${key}-error`} className="mt-2 inline-block bg-ink px-2.5 py-1 font-semibold text-white" role="alert">
+                            {error}
+                          </p>
+                        )}
                       </div>
-                      {fieldErrors.email && (
-                        <p className="text-xs text-alarm" role="alert">
-                          {fieldErrors.email}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-md border border-line bg-sheet px-3 py-2.5">
-                    <p className="mb-1.5 text-xs font-bold text-stencil">
-                      What happens next
-                    </p>
-                    <ol className="flex flex-col gap-1.5 text-[13px] text-graphite">
-                      <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
-                          1
-                        </span>
-                        <span>
-                          <strong className="font-semibold text-ink">{artistName} reviews your brief</strong>{" "}
-                          and sends back a price and a date.
-                        </span>
-                      </li>
-                      <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
-                          2
-                        </span>
-                        <span>
-                          <strong className="font-semibold text-ink">
-                            {depositAmount} deposit
-                          </strong>{" "}
-                          only once you accept their offer.
-                        </span>
-                      </li>
-                      <li className="flex items-baseline gap-2">
-                        <span className="inline-flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border border-stencil text-xs font-bold text-stencil">
-                          3
-                        </span>
-                        <span>
-                          <strong className="font-semibold text-ink">Date locked.</strong> Questions
-                          and prep stay on your request page, not in DMs.
-                        </span>
-                      </li>
-                    </ol>
-                  </div>
-
-                  {(submitState === "error" || submitError) && (
-                    <p className="text-sm text-alarm" role="alert">
-                      {submitError || "Something went wrong. Please try again."}
+                    );
+                  })}
+                  {submitError && (
+                    <p className="bg-ink p-3 font-semibold text-white" role="alert">
+                      {submitError}
                     </p>
                   )}
+                  <div className="lg:hidden">{ticket}</div>
                 </form>
               )}
             </div>
+          </div>
 
-            <div
-              className="shrink-0 border-t border-ink/10 bg-sheet px-4 pt-3"
-              style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}
-            >
-              {step === 1 && (
-                <>
-                  <div className="mb-2.5 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold text-graphite">
-                        Estimated Total
-                      </p>
-                      <p className="text-base font-bold text-ink">
-                        {estimatePrice ?? "Quote after review"}
-                      </p>
-                    </div>
-                    <p className="text-right text-[13px] font-semibold text-stencil">
-                      {estimateDeposit ? (
-                        <>
-                          {estimateDeposit.replace(/\s*deposit.*/i, "")} deposit
-                          <br />
-                          only after approval
-                        </>
-                      ) : (
-                        <>
-                          Deposit
-                          <br />
-                          only after approval
-                        </>
-                      )}
+          {!sent && (
+            <div className="shrink-0 bg-sheet" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+              <div className="mx-auto flex w-full max-w-[760px] items-center justify-between gap-4 px-4 py-3 sm:px-8">
+                <div className="min-w-0" aria-live="polite">
+                  {problem ? (
+                    <p className="font-bold leading-tight" role="alert">
+                      {problem}
                     </p>
-                  </div>
-                  {step1Hint ? (
-                    <p className="mb-2 text-center text-[13px] font-medium text-graphite" role="status">
-                      {step1Hint}
-                    </p>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={!canContinueStep1}
-                    onClick={() => setStep(2)}
-                    className="btn btn-primary w-full"
-                  >
-                    {step1Cta}
-                  </button>
-                </>
-              )}
-
-              {step === 2 && (
-                <div className="flex flex-col gap-2">
-                  <p className="text-center text-[13px] font-medium text-graphite" role="status">
-                    {canContinueStep2
-                      ? `Selected: ${
-                          flexible
-                            ? "Flexible dates"
-                            : selectedDate
-                              ? formatNextOpenDate(selectedDate)
-                              : "Date"
-                        }${selectedTier ? ` · ${selectedTier.label}` : ""}`
-                      : "Tap an open date or toggle Flexible to continue"}
-                  </p>
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-graphite">
-                        Selected
-                      </p>
-                      <p className="truncate text-[13.5px] font-bold text-ink">
-                        {flexible
-                          ? "Flexible dates"
-                          : selectedDate
-                            ? formatNextOpenDate(selectedDate)
-                            : "Pick a date"}
-                        {selectedTier ? ` · ${selectedTier.label}` : ""}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!canContinueStep2}
-                      onClick={() => setStep(3)}
-                      className="btn btn-primary shrink-0"
-                    >
-                      Next: Idea &amp; Contact →
-                    </button>
-                  </div>
+                  ) : step > 1 && estimatePrice ? (
+                    <>
+                      <p className="text-lg font-bold leading-tight">{estimatePrice}</p>
+                      <p className="text-sm text-graphite">{deposit ? `${deposit} deposit, after you accept` : "Pay nothing today"}</p>
+                    </>
+                  ) : (
+                    <p className="text-sm font-medium leading-snug text-graphite">No account. Nothing to pay today.</p>
+                  )}
                 </div>
-              )}
-
-              {step === 3 && (
-                <>
+                {step < 4 ? (
+                  <button key="next" type="button" onClick={goNext} className="btn btn-primary min-h-[56px] shrink-0 px-9 text-lg">
+                    Next
+                  </button>
+                ) : (
                   <button
+                    key="send"
                     type="submit"
                     form="booking-drawer-form"
-                    disabled={submitting || uploading}
-                    className="btn btn-primary w-full"
+                    disabled={busy}
+                    className="btn btn-primary min-h-[56px] shrink-0 px-6 text-lg"
                   >
-                    {submitting || uploading ? "Sending…" : "Send Consultation Request"}
+                    {busy ? "Sending…" : `Send to ${artistName}`}
                   </button>
-                  <p className="mt-1.5 text-center text-[13px] text-graphite">
-                    No payment today · Applied toward your final session
-                  </p>
-                </>
-              )}
+                )}
+              </div>
             </div>
-          </>
+          )}
+        </div>
+
+        {!sent && (
+          <aside aria-label="Your request so far" className="relative hidden w-[38%] max-w-[560px] shrink-0 flex-col overflow-hidden bg-sun lg:flex">
+            <div className="relative z-10 p-8">{ticket}</div>
+            {pinnedReference && (
+              <div className="relative min-h-0 flex-1">
+                <PieceArt piece={pinnedReference} className="absolute inset-x-0 top-0 mx-auto h-[130%] w-full px-8" />
+              </div>
+            )}
+          </aside>
         )}
       </div>
       {tryingOn && (

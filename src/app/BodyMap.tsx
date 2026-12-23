@@ -104,7 +104,7 @@ function Figure({
               aria-label={label}
               tabIndex={-1}
               onClick={() => onPick({ zone: id, view })}
-              className="cursor-pointer transition-[fill] hover:fill-stencil/20 focus:outline-none focus-visible:stroke-[3]"
+              className={`${on ? "" : "[@media(hover:hover)]:hover:fill-sun"} cursor-pointer transition-[fill] focus:outline-none focus-visible:stroke-[3]`}
             >
               <title>{label}</title>
             </path>
@@ -149,16 +149,16 @@ export function BodyMap({
       >
         {(["front", "back"] as const).map((view) => (
           <div key={view} className="flex flex-col items-center">
-            <Figure view={view} value={value} onPick={onChange} className="h-[270px] w-auto" />
+            <Figure view={view} value={value} onPick={onChange} className="h-[300px] w-auto sm:h-[360px]" />
             <span className="mt-1 text-xs text-graphite">{view === "front" ? "Front" : "Back"}</span>
           </div>
         ))}
       </div>
-      <p id={labelId} aria-live="polite" className="mt-2 min-h-5 text-sm text-graphite">
+      <p id={labelId} aria-live="polite" className="mt-2 min-h-7 text-lg text-graphite">
         {value ? (
           <span className="font-semibold text-stencil">{zoneLabel(value.zone, value.view)}</span>
         ) : (
-          "Tap the spot, or pick an area below"
+          "Tap the spot, or pick an area"
         )}
       </p>
     </div>

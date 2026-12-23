@@ -69,8 +69,8 @@ async function mockAvailability(page: import("@playwright/test").Page) {
   });
 }
 
-test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
-  test("mobile 390×844: Steps 1–3 screenshots + full flow submit + zero overflow", async ({
+test.describe("Slice 5 — Guided booking", () => {
+  test("mobile 390×844: every step + full flow submit + zero overflow", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -104,69 +104,55 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     const drawer = page.getByTestId("booking-drawer");
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveAttribute("aria-modal", "true");
-    await expect(page.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
-    await expect(page.getByTestId("pinned-reference-pill")).toBeVisible();
-    await expect(page.getByText(/Inspired by/i)).toBeVisible();
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    const shot = async (name: string) => {
+      const size = await capture(page, name);
+      expect(size.scrollWidth).toBeLessThanOrEqual(size.innerWidth);
+    };
 
-    // Ensure placement + Full Day selected for the estimate strip
-    const step1Panel = page.getByTestId("booking-step-1");
-    await step1Panel.getByRole("button", { name: "Forearm", exact: true }).click();
-    await step1Panel.getByRole("button", { name: /^Full Day/ }).click();
-    await expect(page.getByText(/Estimated Total/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Next: Pick Your Date/i })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: /Booking steps/i })).toBeVisible();
+    // 1. The idea
+    await expect(page.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
+    await expect(page.getByTestId("pinned-reference-pill")).toContainText(/Starting from/i);
+    await shot("booking-step1-390.png");
+    await next.click();
+    await expect(page.getByTestId("booking-step-1").getByRole("alert")).toBeVisible();
+    await expect(page.getByLabel("Your idea")).toBeFocused();
+    await page.getByLabel("Your idea").fill("Black and grey realism sleeve inspired by this piece");
+    await next.click();
 
-    const step1 = await capture(page, "booking-step1-390.png");
-    expect(step1.scrollWidth).toBeLessThanOrEqual(step1.innerWidth);
+    // 2. Where and how big
+    const body = page.getByTestId("booking-step-2");
+    await body.getByRole("button", { name: "Forearm", exact: true }).click();
+    await body.getByRole("button", { name: /^Full Day/ }).click();
+    await shot("booking-step2-390.png");
+    await page.getByTestId("booking-scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await next.click();
 
-    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
-    await expect(page.getByRole("heading", { name: /Pick Your Date/i })).toBeVisible();
-    const step2Panel = page.getByTestId("booking-step-2");
-    await expect(step2Panel.getByTestId("multi-month-calendar")).toBeVisible();
-    await expect(step2Panel.getByRole("switch", { name: /flexible on dates/i })).toBeVisible();
-    await expect(step2Panel.getByText(/doesn't lock it yet/i)).toBeVisible();
+    // 3. When: starts at the top, open days only
+    const when = page.getByTestId("booking-step-3");
+    await expect(when).toBeVisible();
+    expect(await page.getByTestId("booking-scroll").evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(when.getByText(/doesn't lock it/i)).toBeVisible();
+    const day = when.getByRole("button", { name: "Tue, Dec 22" });
+    await day.click();
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await shot("booking-step3-390.png");
+    await when.getByRole("switch", { name: /flexible on dates/i }).click();
+    await expect(day).toHaveAttribute("aria-pressed", "false");
+    await next.click();
 
-    // Pick a live date inside the drawer calendar (for the Step 2 screenshot)
-    const openDay = step2Panel.getByTestId("calendar-grid").getByRole("button", { name: /2026-12-22/i });
-    if (await openDay.count()) {
-      await openDay.click();
-      await expect(openDay).toHaveAttribute("aria-pressed", "true");
-      await expect(openDay).toHaveCSS("background-color", "rgb(11, 11, 12)");
-      await expect(openDay).toHaveCSS("color", "rgb(255, 255, 255)");
-    }
-
-    const step2 = await capture(page, "booking-step2-390.png");
-    expect(step2.scrollWidth).toBeLessThanOrEqual(step2.innerWidth);
-
-    // Toggle flexible and continue (re-query after screenshot)
-    const flex = page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i });
-    await expect(flex).toBeVisible();
-    if ((await flex.getAttribute("aria-checked")) !== "true") {
-      await flex.click();
-    }
-    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
-
-    const step3Panel = page.getByTestId("booking-step-3");
-    await expect(page.getByRole("heading", { name: /Idea, Refs & Details/i })).toBeVisible();
-    await expect(step3Panel.getByText(/What happens next/i)).toBeVisible();
-    await expect(step3Panel.getByRole("button", { name: /^Edit$/i })).toBeVisible();
-    await expect(page.getByText(/No payment today/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /Send Consultation Request/i })).toBeVisible();
-
-    const step3 = await capture(page, "booking-step3-390.png");
-    expect(step3.scrollWidth).toBeLessThanOrEqual(step3.innerWidth);
-
-    await page.getByRole("button", { name: /Send Consultation Request/i }).click();
-    await expect(page.getByRole("alert").first()).toBeVisible();
-
-    await step3Panel.getByLabel(/Your Tattoo Idea/i).fill("Black and grey realism sleeve inspired by this piece");
-    await step3Panel.getByLabel(/Full Name/i).fill("Test Client");
-    await step3Panel.getByLabel(/^Email/i).fill("client@example.test");
+    // 4. Who
+    await expect(page.getByRole("heading", { name: /Who's asking/i })).toBeVisible();
+    await shot("booking-step4-390.png");
+    await page.getByRole("button", { name: "Send to Miguel" }).click();
+    await expect(page.getByLabel("Your name")).toBeFocused();
+    await page.getByLabel("Your name").fill("Test Client");
+    await page.getByLabel("Email").fill("client@example.test");
 
     const contactPromise = page.waitForRequest(
       (req) => req.url().includes("/api/contact") && req.method() === "POST"
     );
-    await page.getByRole("button", { name: /Send Consultation Request/i }).click();
+    await page.getByRole("button", { name: "Send to Miguel" }).click();
     const contactReq = await contactPromise;
     const payload = contactReq.postDataJSON() as {
       artistSlug?: string;
@@ -179,25 +165,32 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     expect(payload.placement).toBe("Forearm");
     expect(payload.flexibleDates).toBe(true);
     expect(payload.pinnedReference?.title).toBeTruthy();
-    await expect(page.getByText(/Request sent/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Miguel's got it/i })).toBeVisible();
     const recap = page.getByTestId("booking-confirmation");
     await expect(recap).toContainText("Miguel");
     await expect(recap).toContainText("Forearm");
     await expect(recap).toContainText("client@example.test");
-    await expect(recap).toContainText(/What happens next/i);
-    await expect(recap).toContainText(/No payment today/i);
+    await expect(recap).toContainText(/Nothing to pay today/i);
   });
 
-  test("mobile: Calendar date selection opens Step 1 with the date preserved", async ({ page }) => {
+  test("mobile: a day picked on the calendar is still picked in the booking", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockAvailability(page);
     await page.goto("/miguel");
     await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
     await page.getByTestId("calendar-grid").getByRole("button", { name: /2026-12-22/i }).click();
     await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
-    await page.getByRole("button", { name: /Continue to Scope & Estimate/i }).click();
-    await expect(page.getByRole("heading", { name: /Scope & Estimate/i })).toBeVisible();
-    await expect(page.getByTestId("date-confirmation-pill")).toContainText(/Date selected: Tue, Dec 22/i);
+    await page.getByRole("button", { name: /Book this day/i }).click();
+    await expect(page.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
+    await page.getByLabel("Your idea").fill("Koi");
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+    await page.getByTestId("booking-step-2").getByRole("button", { name: "Forearm", exact: true }).click();
+    await page.getByTestId("booking-step-2").getByRole("button", { name: /^Full Day/ }).click();
+    await next.click();
+    await expect(
+      page.getByTestId("booking-step-3").getByRole("button", { name: "Tue, Dec 22" })
+    ).toHaveAttribute("aria-pressed", "true");
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -205,33 +198,25 @@ test.describe("Slice 5 — Guided 3-Step Booking Drawer", () => {
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
   });
 
-  test("desktop 1440×900: Step 1 + Step 3 drawer framed without overflow", async ({ page }) => {
+  test("desktop 1440×900: the ticket fills in beside the questions", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockAvailability(page);
     await page.goto("/miguel");
     await page.waitForSelector('h1:text-is("Miguel")');
 
     await page.getByRole("button", { name: /Book with Miguel/i }).click();
-    await expect(page.getByTestId("booking-drawer")).toBeVisible();
-    const step1Panel = page.getByTestId("booking-step-1");
-    await step1Panel.getByRole("button", { name: "Forearm", exact: true }).click();
-    await step1Panel.getByRole("button", { name: /^Full Day/ }).click();
+    const ticket = page.getByTestId("booking-ticket");
+    await expect(ticket).toBeVisible();
+    await page.getByLabel("Your idea").fill("Koi with heavy black");
+    await expect(ticket).toContainText("Koi with heavy black");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    const body = page.getByTestId("booking-step-2");
+    await body.getByRole("button", { name: "Forearm", exact: true }).click();
+    await body.getByRole("button", { name: /^Full Day/ }).click();
+    await expect(ticket).toContainText("Forearm");
+    await expect(ticket).toContainText("$800–$1,000");
 
-    const step1 = await capture(page, "booking-step1-1440.png");
-    expect(step1.scrollWidth).toBeLessThanOrEqual(step1.innerWidth);
-
-    // Frame check: dialog centered-ish, not clipped
-    const box = await page.getByTestId("booking-drawer").boundingBox();
-    expect(box).toBeTruthy();
-    expect(box!.x).toBeGreaterThan(100);
-    expect(box!.width).toBeLessThan(600);
-
-    await page.getByRole("button", { name: /Next: Pick Your Date/i }).click();
-    await page.getByTestId("booking-step-2").getByRole("switch", { name: /flexible on dates/i }).click();
-    await page.getByRole("button", { name: /Next: Idea & Contact/i }).click();
-    await expect(page.getByRole("heading", { name: /Idea, Refs & Details/i })).toBeVisible();
-
-    const step3 = await capture(page, "booking-step3-1440.png");
-    expect(step3.scrollWidth).toBeLessThanOrEqual(step3.innerWidth);
+    const shot = await capture(page, "booking-step2-1440.png");
+    expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
   });
 });

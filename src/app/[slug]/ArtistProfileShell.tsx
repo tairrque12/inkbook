@@ -466,7 +466,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           >
             {selectedDate ? (
               <>
-                Continue to Scope &amp; Estimate <span aria-hidden>→</span>
+                Book this day
               </>
             ) : (
               `Book with ${artist.name}`
@@ -503,22 +503,13 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         initialImage={preview}
         artistName={artist.name}
         artistSlug={artist.slug}
-        location={artist.location}
         pricing={artist.pricing}
         openDates={openDates}
-        syncedLive={syncedLive}
         availabilityLoading={availabilityLoading}
         availabilityError={availabilityError}
         pinnedReference={pinnedReference}
-        onClearPinned={() => {
-          setPinnedReference(null);
-          setPreferredBudget("");
-          setSelectedTier(null);
-        }}
-        onChangePinned={() => {
-          setBookingOpen(null);
-          setTab("work");
-        }}
+        pieces={artist.portfolio}
+        onPinPiece={setPinnedReference}
         initialStep={1}
         initialFlexible={bookingOpen?.flexible ?? false}
         initialTier={selectedTier}
