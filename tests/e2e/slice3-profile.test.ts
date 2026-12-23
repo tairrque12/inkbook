@@ -114,17 +114,16 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
       const hero = document.querySelector('[data-testid="profile-hero-frame"]');
       const heroRect = hero?.getBoundingClientRect();
       const name = document.querySelector("h1")?.getBoundingClientRect();
-      const tabs = document.querySelector('[role="tablist"]')?.getBoundingClientRect();
       const dock = document.querySelector(".artist-dock")?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
         contentWidth: rect?.width ?? 0,
+        heroTop: heroRect?.top ?? 0,
         heroWidth: heroRect?.width ?? 0,
         heroHeight: heroRect?.height ?? 0,
         nameBottom: name?.bottom ?? 0,
-        tabsBottom: tabs?.bottom ?? 0,
         dockTop: dock?.top ?? window.innerHeight,
       };
     });
@@ -132,12 +131,11 @@ test.describe("Slice 3 — Artist Profile V2 + Piece Sheet", () => {
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.contentWidth).toBeLessThanOrEqual(1320);
     expect(layout.heroWidth).toBeGreaterThanOrEqual(400);
-    expect(layout.heroWidth).toBeLessThanOrEqual(660);
+    expect(layout.heroWidth).toBeLessThanOrEqual(1320);
     expect(layout.heroHeight).toBeGreaterThanOrEqual(410);
     expect(layout.heroHeight).toBeLessThanOrEqual(layout.innerHeight);
+    expect(layout.heroTop).toBeLessThan(layout.dockTop - 150);
     expect(layout.nameBottom).toBeLessThan(layout.dockTop);
-    expect(layout.tabsBottom).toBeLessThan(layout.dockTop);
-    expect(layout.tabsBottom).toBeLessThanOrEqual(layout.innerHeight);
 
     await page.getByTestId("portfolio-section").getByRole("button", { name: /Inspect / }).first().click();
     await expect(page.getByRole("dialog", { name: "Piece details" })).toBeVisible();

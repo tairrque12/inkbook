@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <main>
 
       <article className="mx-auto max-w-2xl px-4 sm:px-8 py-12 lg:py-16">
-        <h1 className="mb-4 font-display text-6xl font-semibold leading-none text-ink">
+        <h1 className="mb-4 font-display text-5xl font-semibold leading-none text-ink">
           Privacy
         </h1>
         <p className="text-graphite text-sm mb-10">

@@ -188,7 +188,7 @@ export function AdminDashboard({ slug, artistName, pricing = [] }: {
   return (
     <div className="mx-auto max-w-[1180px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-6xl font-semibold leading-[0.9] sm:text-7xl">
+        <h1 className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-semibold leading-[0.9]">
           {tab === 'requests' ? 'Requests' : 'Open dates'}
         </h1>
         <div className="flex flex-wrap items-center gap-2">

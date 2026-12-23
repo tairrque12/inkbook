@@ -43,7 +43,7 @@ export default function PlanPage() {
       <div className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-2xl">
           <p className="text-xs text-graphite mb-4">Step 2 of 6</p>
-          <h1 className="font-display text-[44px] font-semibold leading-none text-ink mb-2">Choose your plan.</h1>
+          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-2">Choose your plan.</h1>
           <p className="text-graphite text-sm mb-12">
             Free forever. Pro is coming soon.
           </p>

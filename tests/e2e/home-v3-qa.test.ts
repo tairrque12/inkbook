@@ -99,7 +99,7 @@ for (const vp of VIEWPORTS) {
       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
 
       const primary = page
-        .getByRole("link", { name: /^find an artist$/i })
+        .getByRole("link", { name: /^start a tattoo$/i })
         .first();
       const secondary = page
         .getByRole("link", { name: /i'm an artist, claim my page/i })

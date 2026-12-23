@@ -238,7 +238,7 @@ export function PieceSheet({
         </div>
 
         <div className="overflow-y-auto px-4 py-4 md:col-start-2 md:px-6 md:py-7">
-          {title && <h2 className="font-display text-[34px] font-semibold leading-none text-ink md:text-5xl">{title}</h2>}
+          {title && <h2 className="font-display text-[26px] font-semibold leading-none text-ink md:text-4xl">{title}</h2>}
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 md:mt-7 md:grid-cols-1 md:gap-y-0">
             {(
               [

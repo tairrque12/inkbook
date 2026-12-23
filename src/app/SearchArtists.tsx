@@ -244,7 +244,7 @@ export function SearchArtists({
     <>
       {showHeading && (
         <>
-          <h1 className="mb-8 font-display text-6xl font-semibold leading-[0.9] text-ink md:text-8xl">
+          <h1 className="mb-8 font-display text-[clamp(2.4rem,8.6vw,8rem)] font-semibold leading-[0.85] text-ink">
             Find your artist
           </h1>
         </>

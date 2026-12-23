@@ -22,7 +22,7 @@ export default function SignupPage() {
           <p className="text-xs text-graphite mb-4">
             Step 1 of 6
           </p>
-          <h1 className="font-display text-[44px] font-semibold leading-none text-ink mb-2">
+          <h1 className="font-display text-[34px] font-semibold leading-none text-ink mb-2">
             Create your account.
           </h1>
           <p className="text-graphite text-[15px] mb-8 leading-relaxed">

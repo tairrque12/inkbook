@@ -73,7 +73,7 @@ export function TryItOn({
       ctx.drawImage(piece, -w / 2, -h / 2, w, h);
       ctx.restore();
     }
-    ctx.strokeStyle = "rgb(69, 39, 160)";
+    ctx.strokeStyle = "rgb(20, 20, 20)";
     ctx.lineWidth = Math.max(2, canvas.width / 160);
     ctx.lineCap = ctx.lineJoin = "round";
     for (const stroke of strokes.current) {
@@ -215,7 +215,7 @@ export function TryItOn({
       <div className="flex h-full flex-col">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2">
           <div>
-            <h2 className="font-display text-3xl font-semibold leading-none">Try it on</h2>
+            <h2 className="font-display text-2xl font-semibold leading-none">Try it on</h2>
             <p className="mt-0.5 text-sm text-graphite">Your photo stays on this device unless you add it to a request.</p>
           </div>
           <button type="button" onClick={onClose} className="btn btn-quiet shrink-0">

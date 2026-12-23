@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UserNav } from "./UserNav";
 
-export function Wordmark({ className = "text-[30px]" }: { className?: string }) {
+export function Wordmark({ className = "text-[25px]" }: { className?: string }) {
   return (
     <Link
       href="/"
@@ -16,7 +16,7 @@ export function SiteHeader() {
   const link =
     "inline-flex min-h-11 items-center justify-center whitespace-nowrap px-2 text-sm font-medium text-ink transition-colors hover:text-stencil sm:px-3 sm:text-[15px]";
   return (
-    <header className="border-b border-line">
+    <header className="border-b-2 border-ink">
       <nav
         aria-label="Primary"
         className="mx-auto flex h-16 w-full max-w-[1320px] items-center justify-between gap-2 px-4 sm:px-8"
@@ -39,7 +39,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   const link = "inline-flex min-h-11 items-center text-sm text-ink transition-colors hover:text-stencil";
   return (
-    <footer className="border-t border-line px-4 py-8 sm:px-8">
+    <footer className="border-t-2 border-ink px-4 py-8 sm:px-8">
       <div className="mx-auto flex max-w-[1256px] flex-wrap items-center justify-between gap-x-8 gap-y-2">
         <div>
           <Wordmark />

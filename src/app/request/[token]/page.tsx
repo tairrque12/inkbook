@@ -32,7 +32,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line">
+      <header className="border-b-2 border-ink">
         <div className="mx-auto flex h-16 max-w-[1120px] items-center px-4 sm:px-8">
           <Wordmark />
         </div>
@@ -41,7 +41,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
         <RequestRoomView token={token} initialRoom={room} />
       ) : (
         <main className="mx-auto max-w-[1120px] px-4 py-16 sm:px-8">
-          <h1 className="font-display text-6xl font-semibold leading-[0.9]">
+          <h1 className="font-display text-5xl font-semibold leading-[0.9]">
             {failed ? "That didn't load" : "This link doesn't match a request"}
           </h1>
           <p className="mt-5 max-w-[52ch] text-lg text-graphite">

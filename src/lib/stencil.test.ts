@@ -1,7 +1,7 @@
 import { existsSync } from "fs";
 import { describe, expect, it } from "vitest";
 import { ARTISTS } from "./mock-artists";
-import { STENCIL_INK, readyStencil, traceStencil } from "./stencil";
+import { STENCIL_INK, cutout, readyStencil, traceStencil } from "./stencil";
 
 const W = 40;
 function photo(ink: number, paper: number, alpha = 255) {
@@ -16,7 +16,7 @@ const alphaAt = (px: Uint8ClampedArray, x: number) => px[(20 * W + x) * 4 + 3];
 
 describe("stencils", () => {
   it("ships a stencil for every built-in portfolio piece", () => {
-    for (const artist of Object.values(ARTISTS)) {
+    for (const artist of ARTISTS) {
       for (const piece of artist.portfolio) {
         const src = readyStencil(piece.imageUrl);
         if (src) expect(existsSync(`public${src}`), src).toBe(true);
@@ -24,6 +24,13 @@ describe("stencils", () => {
     }
     expect(readyStencil("/portfolio/MiguelTat1.JPEG")).toBe("/stencils/MiguelTat1.webp");
     expect(readyStencil("https://x.test/portfolio/a.JPEG")).toBeNull();
+  });
+
+  it("offers cut-outs only for files that exist", () => {
+    const srcs = ARTISTS[0].portfolio.flatMap((p) => cutout(p.imageUrl) ?? []);
+    expect(srcs).toHaveLength(5);
+    for (const src of srcs) expect(existsSync(`public${src}`), src).toBe(true);
+    expect(cutout("https://x.test/a.jpg")).toBeNull();
   });
 
   it("keeps lines and drops flat tone, even in a dim photo", () => {

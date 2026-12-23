@@ -21,7 +21,7 @@ export default async function AdminPage({
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line">
+      <header className="border-b-2 border-ink">
         <div className="mx-auto flex h-16 max-w-[1180px] items-center px-4 sm:px-8">
           <Wordmark />
         </div>

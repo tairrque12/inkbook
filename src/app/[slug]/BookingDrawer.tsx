@@ -581,7 +581,7 @@ export function BookingDrawer({
               <p className="text-xs font-semibold text-stencil">
                 {submitState === "success" ? null : stepMeta.kicker}
               </p>
-              <h2 id={titleId} className="font-display text-[30px] font-semibold leading-none text-ink">
+              <h2 id={titleId} className="font-display text-[22px] font-semibold leading-none text-ink">
                 {submitState === "success" ? "Request sent" : stepMeta.title}
               </h2>
             </div>

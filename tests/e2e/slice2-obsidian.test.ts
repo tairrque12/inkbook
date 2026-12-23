@@ -71,7 +71,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForTimeout(700);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Get tattooed without the DMs/i
+      /Wear\s*it for\s*life/i
     );
     await expect(
       page.getByRole("navigation", { name: /primary/i }).getByRole("link", {
@@ -80,7 +80,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     ).toHaveAttribute("href", "/login");
 
     const primaryCta = page
-      .getByRole("link", { name: /^find an artist$/i })
+      .getByRole("link", { name: /^start a tattoo$/i })
       .first();
     const secondaryCta = page
       .getByRole("link", { name: /i'm an artist, claim my page/i })
@@ -99,13 +99,12 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
 
     const heroImg = page.getByRole("main").locator("img").first();
     await expect(heroImg).toBeVisible();
-    await expect(heroImg).toHaveAttribute("src", /MiguelTat/i);
+    await expect(heroImg).toHaveAttribute("src", /cutouts\/MiguelTat/i);
 
     const fontVars = await page.evaluate(() => {
       const html = document.documentElement;
       const styles = getComputedStyle(html);
       return {
-        display: styles.getPropertyValue("--font-display").trim(),
         body: styles.getPropertyValue("--font-body").trim(),
         bodyFamily: getComputedStyle(document.body).fontFamily,
         headingFamily: getComputedStyle(
@@ -113,10 +112,9 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
         ).fontFamily,
       };
     });
-    expect(fontVars.display.length).toBeGreaterThan(0);
     expect(fontVars.body.length).toBeGreaterThan(0);
-    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/schibsted/i);
-    expect(fontVars.headingFamily.toLowerCase()).toMatch(/grenze/i);
+    expect(fontVars.bodyFamily.toLowerCase()).toMatch(/archivo/i);
+    expect(fontVars.headingFamily.toLowerCase()).toMatch(/archivo/i);
 
     const shot = await capture(page, "home-390-fold.png", false);
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
@@ -148,11 +146,11 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForSelector('h1');
     await page.waitForTimeout(700);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /Get tattooed without the DMs/i
+      /Wear\s*it for\s*life/i
     );
 
     const primaryCta = page
-      .getByRole("link", { name: /^find an artist$/i })
+      .getByRole("link", { name: /^start a tattoo$/i })
       .first();
     const secondaryCta = page
       .getByRole("link", { name: /i'm an artist, claim my page/i })

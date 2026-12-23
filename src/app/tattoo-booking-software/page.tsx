@@ -93,7 +93,7 @@ export default function TattooBookingSoftwarePage() {
       {/* Hero */}
       <section className="px-4 sm:px-8 pt-14 md:pt-20 pb-16 md:pb-20 ">
         <div className="mx-auto max-w-[1256px]">
-          <h1 className="mb-6 font-display text-[clamp(3.4rem,8vw,7rem)] font-semibold leading-[0.88] text-ink">
+          <h1 className="mb-6 font-display text-[clamp(2.4rem,7.4vw,6.8rem)] font-semibold leading-[0.88] text-ink">
             Stop booking tattoos in{" "}
             Instagram DMs.
           </h1>
@@ -123,7 +123,7 @@ export default function TattooBookingSoftwarePage() {
       {/* 3-step booking */}
       <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
         <div className="mx-auto max-w-[1256px]">
-          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-3">
+          <h2 className="font-display text-[clamp(2rem,4.8vw,4.2rem)] font-semibold leading-[0.95] text-ink mb-3">
             How a client books —{" "}
             without endless DMs
           </h2>
@@ -149,7 +149,7 @@ export default function TattooBookingSoftwarePage() {
       {/* Comparison */}
       <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
         <div className="mx-auto max-w-[1256px]">
-          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-3">
+          <h2 className="font-display text-[clamp(2rem,4.8vw,4.2rem)] font-semibold leading-[0.95] text-ink mb-3">
             Instagram DMs / Linktree{" "}
             vs. InkBook
           </h2>
@@ -199,7 +199,7 @@ export default function TattooBookingSoftwarePage() {
       {/* FAQ */}
       <section className="px-4 sm:px-8 py-16 md:py-20 border-b border-ink/10">
         <div className="mx-auto max-w-[1256px]">
-          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-10">
+          <h2 className="font-display text-[clamp(2rem,4.8vw,4.2rem)] font-semibold leading-[0.95] text-ink mb-10">
             Questions artists ask
           </h2>
           <dl className="flex flex-col gap-8">
@@ -220,7 +220,7 @@ export default function TattooBookingSoftwarePage() {
       {/* Bottom CTA */}
       <section className="px-4 sm:px-8 py-16 md:py-20">
         <div className="mx-auto max-w-[1256px]">
-          <h2 className="font-display text-5xl font-semibold leading-[0.92] text-ink md:text-7xl mb-8">
+          <h2 className="font-display text-[clamp(2rem,4.8vw,4.2rem)] font-semibold leading-[0.95] text-ink mb-8">
             Ready for a booking page that{" "}
             isn&apos;t a DM thread?
           </h2>

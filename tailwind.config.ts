@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-/** Stencil: thermal-paper ground, violet transfer ink, green-soap accent. */
+/** Blackwork: black on white, square corners. Skin is the only colour; red is for errors. */
 const config: Config = {
   content: ["./src/components/**/*.{ts,tsx}", "./src/app/**/*.{ts,tsx}"],
   theme: {
@@ -18,9 +18,10 @@ const config: Config = {
         open: "rgb(var(--open) / <alpha-value>)",
         alarm: "rgb(var(--alarm) / <alpha-value>)",
       },
+      borderRadius: { md: "0", sm: "0" },
       fontFamily: {
         sans: ["var(--font-body)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "Georgia", "serif"],
+        display: ["var(--font-body)", "Arial Black", "sans-serif"],
       },
     },
   },

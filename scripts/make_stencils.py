@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent / "public"
-INK = (69, 39, 160)
+INK = (20, 20, 20)
 WIDTH = 900
 
 OUTLINES = {

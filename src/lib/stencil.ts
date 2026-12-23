@@ -1,11 +1,19 @@
 /** Photo → stencil linework, the way a thermal copier would trace it. */
 
-export const STENCIL_INK = [69, 39, 160] as const;
+export const STENCIL_INK = [20, 20, 20] as const;
 
 /** Hand-masked stencils ship with the built-in portfolio; other artists' work is traced on demand. */
 export function readyStencil(imageUrl: string): string | null {
   const match = /^\/portfolio\/([\w-]+)\.JPEG$/i.exec(imageUrl);
   return match ? `/stencils/${match[1]}.webp` : null;
+}
+
+const CUTOUTS = new Set(["9FinalVersion", "MiguelTat1", "MiguelTat2", "MiguelTat3", "MiguelTat6"]);
+
+/** Sleeves cut out of their photo background, for pieces where the whole limb is in frame. */
+export function cutout(imageUrl: string): string | null {
+  const name = /^\/portfolio\/([\w-]+)\.JPEG$/i.exec(imageUrl)?.[1];
+  return name && CUTOUTS.has(name) ? `/cutouts/${name}.webp` : null;
 }
 
 function gaussianKernel(sigma: number): Float32Array {
@@ -43,7 +51,7 @@ function blur(src: Float32Array, w: number, h: number, sigma: number): Float32Ar
 
 /**
  * Difference of two blurs: dark lines and edges survive, flat tone drops out.
- * Returns RGBA pixels, stencil violet with the linework in the alpha channel.
+ * Returns RGBA pixels, near-black with the linework in the alpha channel.
  */
 export function traceStencil(rgba: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const n = w * h;

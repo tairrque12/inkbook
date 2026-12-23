@@ -98,7 +98,7 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line">
+      <header className="border-b-2 border-ink">
         <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-4 sm:px-8">
           <Wordmark />
           <button type="button" onClick={handleLogout} className="btn px-3 text-graphite hover:text-ink">
@@ -109,7 +109,7 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
 
       <main className="mx-auto max-w-[1180px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-6xl font-semibold leading-[0.9] sm:text-7xl">{profile.name || name}</h1>
+          <h1 className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-semibold leading-[0.9]">{profile.name || name}</h1>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={copyLink} className="btn btn-line">
               {copied ? "Copied" : `Copy ink-book.com/${slug}`}

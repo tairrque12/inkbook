@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Grenze_Gotisch, Schibsted_Grotesk } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { SiteAnalytics } from "./SiteAnalytics";
 import { PostHogAnalytics } from "./PostHogAnalytics";
 import "./globals.css";
 
-const display = Grenze_Gotisch({
+const archivo = Archivo({
   subsets: ["latin"],
-  display: "swap",
-  variable: "--font-display",
-});
-
-const body = Schibsted_Grotesk({
-  subsets: ["latin"],
+  axes: ["wdth"],
   display: "swap",
   variable: "--font-body",
 });
@@ -28,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html lang="en" className={archivo.variable}>
       <body className="bg-paper text-ink font-sans antialiased">
         {children}
         <PostHogAnalytics />

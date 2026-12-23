@@ -7,8 +7,8 @@ export interface EmailContent {
   html: string;
 }
 
-const INK = "#17131f";
-const STENCIL = "#4527a0";
+const INK = "#000000";
+const STENCIL = "#000000";
 
 /** Header-safe one-line text for subjects. */
 export function subjectText(value: string): string {
@@ -26,12 +26,12 @@ function layout(input: {
     .filter(([, value]) => value)
     .map(
       ([label, value]) =>
-        `<tr><td style="padding:8px 16px 8px 0;color:#686273;vertical-align:top;white-space:nowrap;">${escapeHtml(label)}</td>` +
+        `<tr><td style="padding:8px 16px 8px 0;color:#595959;vertical-align:top;white-space:nowrap;">${escapeHtml(label)}</td>` +
         `<td style="padding:8px 0;font-weight:600;">${escapeHtml(value)}</td></tr>`
     )
     .join("");
   const url = input.button ? safeHttpsUrl(input.button.url) ?? localUrl(input.button.url) : null;
-  return `<div style="background:#f4f3f7;padding:32px 16px;">
+  return `<div style="background:#f3f3f3;padding:32px 16px;">
 <div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:${INK};max-width:520px;margin:0 auto;background:#ffffff;padding:32px;">
 <p style="margin:0 0 24px;font-weight:700;color:${STENCIL};">inkbook</p>
 <h1 style="font-size:24px;line-height:1.25;margin:0 0 16px;">${escapeHtml(input.heading)}</h1>
@@ -39,10 +39,10 @@ ${input.paragraphs.filter(Boolean).map((p) => `<p style="margin:0 0 16px;white-s
 ${rows ? `<table role="presentation" style="border-collapse:collapse;margin:8px 0 24px;font-size:15px;">${rows}</table>` : ""}
 ${
   url && input.button
-    ? `<p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:${STENCIL};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:6px;">${escapeHtml(input.button.label)}</a></p>`
+    ? `<p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:${STENCIL};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:0;">${escapeHtml(input.button.label)}</a></p>`
     : ""
 }
-${input.footnote ? `<p style="margin:24px 0 0;font-size:13px;color:#686273;">${escapeHtml(input.footnote)}</p>` : ""}
+${input.footnote ? `<p style="margin:24px 0 0;font-size:13px;color:#595959;">${escapeHtml(input.footnote)}</p>` : ""}
 </div></div>`;
 }
 

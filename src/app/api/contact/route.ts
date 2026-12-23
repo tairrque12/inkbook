@@ -286,7 +286,7 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
       subject: `New consultation request from ${subjectName}`,
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background: #fff; color: #17131f;">
-          <h2 style="color: #4527a0; margin-top: 0;">New Consultation Request</h2>
+          <h2 style="color: #000000; margin-top: 0;">New Consultation Request</h2>
           <p><strong>Artist:</strong> ${escapeHtml(artist.name)}</p>
           <p><strong>Name:</strong> ${escapeHtml(name)}</p>
           <p><strong>Email:</strong> ${escapeHtml(email)}</p>

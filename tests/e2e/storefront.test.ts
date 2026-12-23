@@ -19,3 +19,9 @@ test("artist storefront has navigable sections, real artwork and a working galle
     await page.evaluate(() => innerWidth)
   );
 });
+
+test("picking a sleeve from the line-up opens that piece", async ({ page }) => {
+  await page.goto("/miguel");
+  await page.getByRole("list", { name: "Pick a piece" }).getByRole("button", { name: "Samurai mask" }).click();
+  await expect(page.getByRole("dialog", { name: "Piece details" }).getByRole("heading", { name: "Samurai mask" })).toBeVisible();
+});
