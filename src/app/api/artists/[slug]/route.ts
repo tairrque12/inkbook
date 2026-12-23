@@ -22,7 +22,12 @@ export const GET = withApiMetrics(
   ) => {
     const { slug } = await params;
     const db = getAdminClient();
-    const { data, error } = await db.from("artists").select("*").eq("slug", slug).single();
+    const { data, error } = await db
+      .from("artists")
+      // Public endpoint: list columns so the artist's email never leaves the server.
+      .select("slug, name, location, bio, styles, instagram, portfolio, pricing, available_dates")
+      .eq("slug", slug)
+      .single();
     if (error || !data) return NextResponse.json({ error: "Artist not found" }, { status: 404 });
     return NextResponse.json(data);
   }

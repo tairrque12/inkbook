@@ -17,6 +17,11 @@ import {
   validateReferenceUrls,
 } from "@/lib/reference-urls";
 import { withApiMetrics } from "@/lib/posthog-metrics";
+import { briefFacts, parseBrief } from "@/lib/brief";
+import { requestPath } from "@/lib/request-token";
+import { requestReceivedEmail, sendEmail } from "@/lib/emails";
+import { allowUpload, clientIpFromHeaders } from "@/lib/upload-rate-limit";
+import { siteOrigin } from "@/lib/base-url";
 
 export const config = {
   api: { bodyParser: { sizeLimit: "35mb" } },
@@ -25,7 +30,8 @@ export const config = {
 interface ResolvedArtist {
   slug: string;
   name: string;
-  email: string;
+  /** Null when nobody configured one: the request still reaches their inbox. */
+  email: string | null;
 }
 
 async function resolveArtist(artistSlug: string): Promise<
@@ -67,24 +73,19 @@ async function resolveArtist(artistSlug: string): Promise<
   const mock = getArtist(artistSlug);
   const fallbackEmail = process.env.ARTIST_EMAIL;
 
-  // Mock-backed artists (e.g. miguel) may use ARTIST_EMAIL when DB has no email.
-  if (mock && fallbackEmail) {
-    return {
-      ok: true,
-      artist: {
-        slug: artistSlug,
-        name: dbArtist?.name ?? mock.name,
-        email: fallbackEmail,
-      },
-    };
-  }
-
   if (!dbArtist && !mock) {
     return { ok: false, status: 404, error: "Artist not found" };
   }
 
-  // Known artist but no deliverable email configured
-  return { ok: false, status: 404, error: "Artist not found" };
+  return {
+    ok: true,
+    artist: {
+      slug: artistSlug,
+      name: dbArtist?.name ?? mock?.name ?? artistSlug,
+      // Only built-in artists may use the shared address, never a self-serve one.
+      email: mock && fallbackEmail ? fallbackEmail : null,
+    },
+  };
 }
 
 function buildReferenceLinksHtml(urls: string[]): string {
@@ -102,6 +103,13 @@ function buildReferenceLinksHtml(urls: string[]): string {
 }
 
 export const POST = withApiMetrics("/api/contact", async (req: Request) => {
+  // Each request emails two people, so one visitor can't be allowed to loop it.
+  if (!allowUpload(`contact:${clientIpFromHeaders(req.headers)}`)) {
+    return Response.json(
+      { error: "Too many requests. Please wait a few minutes and try again." },
+      { status: 429 }
+    );
+  }
   const body = await req.json();
   const {
     name,
@@ -130,6 +138,8 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
   if (!isValidArtistSlug(cleanSlug)) {
     return Response.json({ error: "Invalid artist slug" }, { status: 400 });
   }
+
+  const brief = parseBrief(body.brief);
 
   const pinnedParsed = parsePinnedReference(body.pinnedReference);
   if (pinnedParsed && "error" in pinnedParsed) {
@@ -179,6 +189,8 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
   const messageParts: string[] = [];
   if (typeof message === "string" && message.trim()) messageParts.push(message.trim());
   if (flexible) messageParts.push("[Flexible dates: yes — artist may suggest nearby openings]");
+  const facts = briefFacts(brief);
+  if (facts.length) messageParts.push(`[Brief: ${facts.join(" · ")}]`);
   if (pinnedReference) {
     messageParts.push(
       `[Pinned portfolio reference: ${pinnedReference.title} — ${pinnedReference.imageUrl}]`
@@ -191,14 +203,16 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
     ...images.map((img) => `data:${img.type};base64,${img.data}`),
   ];
 
-  // Write consultation to Supabase (best-effort — don't fail the request if DB is down)
+  // Best effort: an email alone still reaches the artist if the database is down.
+  // If neither works we must say so, or the client waits on a request nobody has.
+  let roomPath: string | null = null;
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (supabaseUrl && supabaseKey) {
     try {
       const db = createClient(supabaseUrl, supabaseKey);
       const consultations = new ConsultationService(db as never);
-      await consultations.create({
+      const saved = await consultations.create({
         artistSlug: artist.slug,
         customerName: name,
         customerEmail: email,
@@ -209,7 +223,9 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
         preferredDate,
         message: combinedMessage,
         referenceImageUrls: storedReferenceUrls,
+        brief,
       });
+      if (saved?.id) roomPath = requestPath(saved.id);
     } catch (err) {
       console.error("[inkbook] Failed to write consultation to Supabase:", err);
     }
@@ -218,15 +234,21 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
   const apiKey = process.env.RESEND_API_KEY;
 
   // In dev/test with missing or placeholder key, log and return success (no PII)
-  if (!apiKey || apiKey.includes("placeholder")) {
-    console.log("[inkbook] Consultation request (email not sent — no API key):", {
+  if (!artist.email || !apiKey || apiKey.includes("placeholder")) {
+    if (!roomPath && process.env.NODE_ENV === "production") {
+      return Response.json(
+        { error: "Your request didn't go through. Please try again in a minute." },
+        { status: 503 }
+      );
+    }
+    console.log("[inkbook] Consultation request (email not sent — not configured):", {
       artistSlug: artist.slug,
       hasPinnedRef: Boolean(pinnedReference),
       refCount: referenceUrls.length + images.length,
       hasPlacement: Boolean(placementLabel),
       flexibleDates: flexible,
     });
-    return Response.json({ success: true });
+    return Response.json({ success: true, roomPath });
   }
 
   const resend = new Resend(apiKey);
@@ -256,19 +278,22 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
   const subjectName = String(name).replace(/[\r\n<>]/g, "").slice(0, 120);
 
   try {
-    await resend.emails.send({
+    const { error } = (await resend.emails.send({
       from: "inkbook <noreply@ink-book.com>",
       to: artist.email,
+      // Hitting reply in the inbox goes to the client, not to noreply.
+      ...(/^[^\s@<>]+@[^\s@<>]+$/.test(String(email)) ? { replyTo: String(email) } : {}),
       subject: `New consultation request from ${subjectName}`,
       html: `
-        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background: #000; color: #F5F0E8;">
-          <h2 style="color: #C9A96E; margin-top: 0;">New Consultation Request</h2>
+        <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 32px; background: #fff; color: #17131f;">
+          <h2 style="color: #4527a0; margin-top: 0;">New Consultation Request</h2>
           <p><strong>Artist:</strong> ${escapeHtml(artist.name)}</p>
           <p><strong>Name:</strong> ${escapeHtml(name)}</p>
           <p><strong>Email:</strong> ${escapeHtml(email)}</p>
           <p><strong>Phone:</strong> ${escapeHtml(phone ?? "")}</p>
           <p><strong>Tattoo Idea:</strong> ${escapeHtml(idea)}</p>
           <p><strong>Placement:</strong> ${escapeHtml(placementLabel)}</p>
+          <p><strong>Brief:</strong> ${escapeHtml(facts.join(" · "))}</p>
           <p><strong>Session / Budget:</strong> ${escapeHtml(tierLabel)}</p>
           <p><strong>Preferred Date:</strong> ${escapeHtml(preferredDate ?? "")}</p>
           <p><strong>Flexible dates:</strong> ${flexible ? "Yes" : "No"}</p>
@@ -279,11 +304,23 @@ export const POST = withApiMetrics("/api/contact", async (req: Request) => {
         </div>
       `,
       ...(attachments.length > 0 && { attachments }),
-    });
+    })) ?? {};
+    if (error) throw new Error(error.message);
   } catch (err) {
     console.error("[inkbook] Resend error:", err);
-    return Response.json({ error: "Failed to send email" }, { status: 500 });
+    // Saved requests are in the artist's inbox, so asking the client to resend
+    // would only create duplicates.
+    if (!roomPath) {
+      return Response.json({ error: "Failed to send email" }, { status: 500 });
+    }
   }
 
-  return Response.json({ success: true });
+  if (roomPath) {
+    await sendEmail(
+      String(email),
+      requestReceivedEmail({ artistName: artist.name, roomUrl: siteOrigin() + roomPath })
+    );
+  }
+
+  return Response.json({ success: true, roomPath });
 });

@@ -41,7 +41,7 @@ export async function POST(
     status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Set-Cookie': `${name}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`,
+      'Set-Cookie': `${name}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
     },
   })
 }

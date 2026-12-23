@@ -1,7 +1,6 @@
 import { getAdminSupabase, requireAuth } from '@/lib/admin-supabase'
 import { SlotService } from '@/services/slot-service'
 import type { SlotType } from '@/services/slot-service'
-import { getArtist } from '@/lib/mock-artists'
 
 const VALID_SLOT_TYPES: SlotType[] = ['small', 'half_day', 'full_day', 'sleeve']
 
@@ -11,7 +10,6 @@ export async function GET(
 ) {
   const { slug } = await params
 
-  if (!getArtist(slug)) return Response.json({ error: 'Artist not found' }, { status: 404 })
   if (!await requireAuth(req, slug)) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
@@ -31,7 +29,6 @@ export async function POST(
 ) {
   const { slug } = await params
 
-  if (!getArtist(slug)) return Response.json({ error: 'Artist not found' }, { status: 404 })
   if (!await requireAuth(req, slug)) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   let body: { date?: string; startTime?: string; endTime?: string; slotType?: string }

@@ -1,6 +1,5 @@
 import { getAdminSupabase, requireAuth } from '@/lib/admin-supabase'
 import { ConsultationService } from '@/services/consultation-service'
-import { getArtist } from '@/lib/mock-artists'
 
 export async function GET(
   req: Request,
@@ -8,7 +7,6 @@ export async function GET(
 ) {
   const { slug } = await params
 
-  if (!getArtist(slug)) return Response.json({ error: 'Artist not found' }, { status: 404 })
   if (!await requireAuth(req, slug)) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
