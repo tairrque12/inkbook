@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SignupForm } from "./SignupForm";
 import { Wordmark } from "@/app/SiteChrome";
+import { CANONICAL_ORIGIN } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Create your account — inkbook",
   description: "Set up your booking page in minutes.",
+  alternates: {
+    canonical: `${CANONICAL_ORIGIN}/signup`,
+  },
 };
 
 export default function SignupPage() {

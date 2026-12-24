@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
 import { LoginForm } from "./LoginForm";
 import { Wordmark } from "@/app/SiteChrome";
+import { CANONICAL_ORIGIN } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Sign in — inkbook",
+  // Utility auth page: keep a self-canonical, but stay out of the index.
+  // /signup is the sitemap conversion URL; /login is omitted from sitemap.xml.
+  robots: { index: false, follow: true },
+  alternates: {
+    canonical: `${CANONICAL_ORIGIN}/login`,
+  },
 };
 
 export default function LoginPage() {
