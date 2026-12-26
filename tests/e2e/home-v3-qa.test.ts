@@ -149,6 +149,24 @@ async function allowSoftware3D(page: import("@playwright/test").Page) {
   });
 }
 
+/**
+ * Words in full view, no colour swept over them, nothing set by script. Checked by effect
+ * rather than by [style], because WebKit can keep an empty style attribute after a removal.
+ */
+async function assertNothingLeftOfThe3D(page: import("@playwright/test").Page) {
+  const left = () =>
+    page.evaluate(() => {
+      const all = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
+      return {
+        words: all("[data-words]").length,
+        faded: all("[data-words]").filter((el) => getComputedStyle(el).opacity !== "1").length,
+        swept: all("[data-sweep]").filter((el) => getComputedStyle(el).visibility !== "hidden").length,
+        inline: all("[data-words], [data-sweep]").filter((el) => el.style.length > 0).length,
+      };
+    });
+  await expect.poll(left).toEqual({ words: 5, faded: 0, swept: 0, inline: 0 });
+}
+
 test("losing the 3D context mid-visit leaves a clean still page", async ({ page }) => {
   await allowSoftware3D(page);
   await page.goto("/");
@@ -162,5 +180,23 @@ test("losing the 3D context mid-visit leaves a clean still page", async ({ page 
   await expect(page.locator('[data-stage="still"]')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(200);
-  await expect(page.locator("[data-words][style], [data-sweep][style]")).toHaveCount(0);
+  await assertNothingLeftOfThe3D(page);
+});
+
+test("3D that breaks while starting leaves a clean still page", async ({ page }) => {
+  await allowSoftware3D(page);
+  await page.addInitScript(() => {
+    for (const name of ["drawElements", "drawArrays", "deleteTexture"] as const) {
+      WebGL2RenderingContext.prototype[name] = () => {
+        // The first draw into the page itself, as opposed to preparation, happens once the canvas is sized.
+        if (document.querySelector<HTMLCanvasElement>(".stage canvas")!.width !== 300) throw new Error("GPU gone");
+      };
+    }
+  });
+  await page.goto("/");
+  await expect(page.locator('[data-stage="still"]')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(200);
+  await assertNothingLeftOfThe3D(page);
+  await expect(page.locator('img[src^="/home/step-"]')).toHaveCount(5);
 });
