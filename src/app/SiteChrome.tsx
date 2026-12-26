@@ -14,7 +14,7 @@ export function Wordmark({ className = "text-[27px]" }: { className?: string }) 
 
 export function SiteHeader() {
   const link =
-    "inline-flex min-h-11 items-center justify-center whitespace-nowrap px-2 text-sm font-medium text-ink transition-colors hover:text-stencil sm:px-3 sm:text-[15px]";
+    "inline-flex min-h-11 items-center justify-center whitespace-nowrap px-2 text-sm max-[374px]:px-1 max-[374px]:text-[13px] font-medium text-ink transition-colors hover:text-stencil sm:px-3 sm:text-[15px]";
   return (
     <header className="border-b-2 border-ink">
       <nav

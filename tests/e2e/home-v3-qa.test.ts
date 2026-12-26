@@ -121,3 +121,20 @@ for (const vp of VIEWPORTS) {
     });
   });
 }
+
+test("a name typed on the home page is waiting on the sign-up form", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Your artist name").fill("Rosa Vega");
+  await expect(page.getByText("ink-book.com/rosa-vega")).toBeVisible();
+  await page.getByRole("button", { name: "Claim it" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.locator('input[value="Rosa Vega"]')).toBeVisible();
+});
+
+test("reduced motion gets the story as still panels", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator('[data-stage="still"]')).toBeVisible();
+  await expect(page.locator('img[src^="/home/step-"]')).toHaveCount(5);
+  await assertNoBrokenImages(page);
+});

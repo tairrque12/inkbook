@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { CLAIM_KEY } from "@/lib/claim-name";
 import { setPendingSignupPassword } from "@/lib/onboarding-store";
 import {
   captureArtistSignupStarted,
@@ -35,6 +36,17 @@ export function SignupForm() {
     if (signupStarted.current) return;
     signupStarted.current = true;
     captureArtistSignupStarted();
+  }, []);
+
+  // A name typed on the home page comes along.
+  useEffect(() => {
+    try {
+      const claimed = sessionStorage.getItem(CLAIM_KEY);
+      if (claimed) setName((current) => current || claimed);
+      sessionStorage.removeItem(CLAIM_KEY);
+    } catch {
+      // No storage, nothing to bring along.
+    }
   }, []);
 
   // Auto-derive slug from name until user edits it manually

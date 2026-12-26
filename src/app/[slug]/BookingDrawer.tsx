@@ -190,8 +190,11 @@ export function BookingDrawer({
     draft.current = null;
     // A request still sending, or sent while this was closed: show how it went.
     if (kept && (submitting || submitState === "success")) return;
-    setSubmitState("idle");
-    setSubmitError(null);
+    if (!kept) {
+      // A failure that came in while this was closed still has to be seen.
+      setSubmitState("idle");
+      setSubmitError(null);
+    }
     setFieldErrors({});
     setProblem(null);
     setImageError(null);

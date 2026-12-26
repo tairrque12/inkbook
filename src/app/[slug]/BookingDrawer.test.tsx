@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ComponentProps } from "react";
 import { BookingDrawer } from "./BookingDrawer";
 import type { PricingTier, PortfolioItem } from "@/lib/mock-artists";
@@ -345,7 +345,7 @@ describe("BookingDrawer", () => {
     expect(screen.getByLabelText(/Your idea/i)).toHaveValue("");
   });
 
-  it("keeps everything when a send fails after closing", async () => {
+  it.each(["closed", "reopened"])("keeps everything and says so when a send fails while %s", async (failsWhile) => {
     let fail: (() => void) | undefined;
     fetchMock.mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error("Offline")))));
     const props = { onClose, artistName: "Miguel", artistSlug: "miguel", openDates: [], selectedDate: null, onSelectDate, initialPlacement: "Forearm" };
@@ -359,8 +359,11 @@ describe("BookingDrawer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     rerender(<BookingDrawer open={false} {...props} />);
-    fail?.();
+    if (failsWhile === "closed") {
+      await act(async () => fail?.());
+    }
     rerender(<BookingDrawer open {...props} />);
+    if (failsWhile === "reopened") fail?.();
     expect(await screen.findByText("Offline")).toBeVisible();
     expect(screen.getByLabelText(/Your name/i)).toHaveValue("Alex");
   });
@@ -396,5 +399,14 @@ describe("BookingDrawer", () => {
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("button", { name: /Back to Body/i }));
     expect(screen.getByRole("button", { name: /^Small/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("takes a session chosen again outside over the one worked out from the size", () => {
+    const props = { onClose, artistName: "Miguel", artistSlug: "miguel", pricing, openDates: [], pinnedReference: pinned, selectedDate: null, onSelectDate, initialStep: 2 as const };
+    const { rerender } = render(<BookingDrawer open {...props} initialTier={pricing[1]} />);
+    fireEvent.change(screen.getByLabelText(/Size in inches/i), { target: { value: "2" } });
+    rerender(<BookingDrawer open={false} {...props} initialTier={pricing[1]} />);
+    rerender(<BookingDrawer open {...props} initialTier={{ ...pricing[1] }} />);
+    expect(screen.getByRole("button", { name: /^Full Day/ })).toHaveAttribute("aria-pressed", "true");
   });
 });
