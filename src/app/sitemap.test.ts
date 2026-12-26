@@ -19,6 +19,7 @@ describe("sitemap.ts", () => {
         "https://www.ink-book.com/miguel",
       ])
     );
+    expect(urls).not.toContain("https://www.ink-book.com/login");
     expect(
       urls.every((u) => {
         try {

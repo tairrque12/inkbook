@@ -111,6 +111,7 @@ describe("seo helpers", () => {
     expect(urls).toContain(`${CANONICAL_ORIGIN}/artists`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/tattoo-booking-software`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/signup`);
+    expect(urls).not.toContain(`${CANONICAL_ORIGIN}/login`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/miguel`);
     expect(
       urls.every((u) => {

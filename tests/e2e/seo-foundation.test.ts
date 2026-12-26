@@ -128,6 +128,22 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
       "https://www.ink-book.com/tattoo-booking-software"
     );
     await expectCanonical("/miguel", "https://www.ink-book.com/miguel");
+    await expectCanonical("/signup", "https://www.ink-book.com/signup");
+    await expectCanonical("/privacy", "https://www.ink-book.com/privacy");
+    await expectCanonical("/login", "https://www.ink-book.com/login");
+
+    await page.goto("/login");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/i
+    );
+    await page.goto("/signup");
+    const signupRobots = page.locator('meta[name="robots"]');
+    if ((await signupRobots.count()) > 0) {
+      expect(await signupRobots.first().getAttribute("content")).not.toMatch(
+        /noindex/i
+      );
+    }
 
     await page.goto("/miguel");
     const viral = page.getByRole("link", {
