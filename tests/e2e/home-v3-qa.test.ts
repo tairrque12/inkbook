@@ -164,3 +164,21 @@ test("losing the 3D context mid-visit leaves a clean still page", async ({ page 
   await page.waitForTimeout(200);
   await expect(page.locator("[data-words][style], [data-sweep][style]")).toHaveCount(0);
 });
+
+test("3D that breaks while starting leaves a clean still page", async ({ page }) => {
+  await allowSoftware3D(page);
+  await page.addInitScript(() => {
+    for (const name of ["drawElements", "drawArrays", "deleteTexture"] as const) {
+      WebGL2RenderingContext.prototype[name] = () => {
+        // The first draw into the page itself, as opposed to preparation, happens once the canvas is sized.
+        if (document.querySelector<HTMLCanvasElement>(".stage canvas")!.width !== 300) throw new Error("GPU gone");
+      };
+    }
+  });
+  await page.goto("/");
+  await expect(page.locator('[data-stage="still"]')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(200);
+  await expect(page.locator("[data-words][style], [data-sweep][style]")).toHaveCount(0);
+  await expect(page.locator('img[src^="/home/step-"]')).toHaveCount(5);
+});

@@ -54,6 +54,14 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
     let gone = false;
     let stop = () => {};
 
+    /** 3D didn't start, or stopped: leave nothing of it behind and show the still page. */
+    const giveUp = () => {
+      if (gone) return;
+      stop();
+      stop = () => {};
+      setMode("still");
+    };
+
     async function start() {
       const [{ createBookScene }] = await Promise.all([import("./scene"), document.fonts.ready]);
       if (gone || !stage || !surface) return;
@@ -144,13 +152,6 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         inView = entry.isIntersecting;
         run();
       });
-      const onLost = () => {
-        stop();
-        stop = () => {};
-        words.forEach((el) => el.removeAttribute("style"));
-        sweeps.forEach((el) => el.removeAttribute("style"));
-        setMode("still");
-      };
 
       watcher.observe(stage);
       window.addEventListener("scroll", onScroll, { passive: true });
@@ -161,7 +162,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
       document.addEventListener("visibilitychange", run);
-      surface.addEventListener("webglcontextlost", onLost);
+      surface.addEventListener("webglcontextlost", giveUp);
       stop = () => {
         watcher.disconnect();
         window.removeEventListener("scroll", onScroll);
@@ -172,16 +173,22 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
         document.removeEventListener("visibilitychange", run);
-        surface.removeEventListener("webglcontextlost", onLost);
-        scene.dispose();
+        surface.removeEventListener("webglcontextlost", giveUp);
+        words.forEach((el) => el.removeAttribute("style"));
+        sweeps.forEach((el) => el.removeAttribute("style"));
         book.current = null;
+        try {
+          scene.dispose();
+        } catch {
+          // A broken context can refuse even this; there is nothing left to free.
+        }
       };
       onResize();
       run();
       setMode("live");
     }
 
-    start().catch(() => !gone && setMode("still")); // no WebGL
+    start().catch(giveUp);
     return () => {
       gone = true;
       stop();
