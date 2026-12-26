@@ -30,6 +30,13 @@ const shots = [
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 for (const { name, width, height, scale, at, small = false, trim } of shots) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+  // The page refuses software WebGL; here that is all there is, and time doesn't matter.
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      return real.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    };
+  });
   await page.goto("http://localhost:3000/login", { waitUntil: "networkidle" });
   await page.evaluate(() => {
     document.body.innerHTML = '<canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas>';
@@ -43,7 +50,7 @@ for (const { name, width, height, scale, at, small = false, trim } of shots) {
       const fonts = { display: css.getPropertyValue("--font-display"), body: css.getPropertyValue("--font-body") };
       await document.fonts.load(`900 40px ${fonts.display.split(",")[0]}`);
       await document.fonts.load(`700 40px ${fonts.body.split(",")[0]}`);
-      const scene = window.Book.createBookScene(document.querySelector("canvas"), fonts, isSmall);
+      const scene = await window.Book.createBookScene(document.querySelector("canvas"), fonts, isSmall);
       scene.seek(t);
       scene.setRunning(true);
     },

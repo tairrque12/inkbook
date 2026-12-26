@@ -173,14 +173,18 @@ export function drawings(f: Fonts) {
       c.font = body(fit(c, text, (n) => body(n, 700), w - 60, 54), 700);
       c.fillText(text, 30, h / 2 + 3);
     },
-    day(c: Ctx, n: number, bg: string, fg: string) {
+    /** One 128px cell of the calendar sheet; without a number it is plain, for the sides of a block. */
+    day(c: Ctx, col: number, row: number, bg: string, fg = "", n = 0) {
+      const x = col * 128;
+      const y = row * 128;
       c.fillStyle = bg;
-      c.fillRect(0, 0, 128, 128);
+      c.fillRect(x, y, 128, 128);
+      if (!n) return;
       c.fillStyle = fg;
       c.textAlign = "center";
       c.textBaseline = "alphabetic";
       c.font = display(104);
-      c.fillText(String(n), 64, 102);
+      c.fillText(String(n), x + 64, y + 102);
     },
   };
 }

@@ -122,9 +122,44 @@ function machine(): Group {
   return g;
 }
 
-export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: boolean): BookScene {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 2 : 1.75));
+/** Hands the page back between steps, so building the scene never freezes a scroll or a tap. */
+const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
+
+/** A box whose faces are drawn once per material rather than once per side. */
+function box(w: number, h: number, d: number, mats: MeshStandardMaterial | MeshStandardMaterial[]) {
+  const geo = new BoxGeometry(w, h, d);
+  if (!Array.isArray(mats)) {
+    geo.clearGroups();
+    return new Mesh(geo, mats);
+  }
+  const from = Array.from(geo.index!.array);
+  const index: number[] = [];
+  const unique = [...new Set(mats)];
+  geo.clearGroups();
+  unique.forEach((mat, m) => {
+    const start = index.length;
+    mats.forEach((own, side) => own === mat && index.push(...from.slice(side * 6, side * 6 + 6)));
+    geo.addGroup(start, index.length - start, m);
+  });
+  geo.setIndex(index);
+  return new Mesh(geo, unique);
+}
+
+const NOBODY = () => false;
+
+/**
+ * Throws where there is no WebGL, or only a software version of it: that would
+ * crawl, and the still page is better. Resolves to null if `cancelled` meanwhile.
+ */
+export async function createBookScene(
+  canvas: HTMLCanvasElement,
+  fonts: Fonts,
+  small: boolean,
+  cancelled: () => boolean = NOBODY
+): Promise<BookScene | null> {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, failIfMajorPerformanceCaveat: true });
+  renderer.debug.checkShaderErrors = false; // reading the logs back stalls the page
+  await breathe();
   renderer.toneMapping = NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -132,6 +167,7 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  await breathe();
   scene.environment = env.texture;
   scene.environmentIntensity = 0.42;
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
@@ -164,11 +200,19 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   scene.add(world);
 
   const page = (d: (c: CanvasRenderingContext2D) => void) => pageTexture(d, res);
-  const left = [draw.messages, draw.spot, draw.month, draw.ticketLeft].map(page);
-  const right = [draw.brief, draw.size, draw.monthRight, draw.ticketRight].map(page);
+  const left: Texture[] = [];
+  const right: Texture[] = [];
+  for (const d of [draw.messages, draw.spot, draw.month, draw.ticketLeft]) {
+    left.push(page(d));
+    await breathe();
+  }
+  for (const d of [draw.brief, draw.size, draw.monthRight, draw.ticketRight]) {
+    right.push(page(d));
+    await breathe();
+  }
 
   const slab = (w: number, h: number, d: number, mats: MeshStandardMaterial | MeshStandardMaterial[]) => {
-    const m = new Mesh(new BoxGeometry(w, h, d), mats);
+    const m = box(w, h, d, mats);
     m.castShadow = m.receiveShadow = true;
     return m;
   };
@@ -257,6 +301,8 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
     return { m, i, w, mine };
   });
 
+  await breathe();
+
   // 2. The body map, cut out and standing.
   const figure = new Group();
   const bodyBlack = new MeshStandardMaterial({ color: "#161618", roughness: 0.45 });
@@ -289,21 +335,48 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   figureStand.position.set(0.1, -1.0, 0);
   floor.add(figureStand);
 
-  // 3. Open days.
+  await breathe();
+
+  // 3. Open days, all printed on one sheet so each block is a single draw.
   const OPEN = new Set([2, 5, 9, 11, 15, 19, 24, 27]);
   const PICK = 19;
+  // Row 4 holds the picked day, then the three plain colours the sides use.
+  const sheet = flat(
+    texture(896, 640, (c) => {
+      for (let i = 0; i < 28; i++) {
+        const open = OPEN.has(i + 1);
+        draw.day(c, i % 7, Math.floor(i / 7), open ? INK : "#d9e2e8", open ? PAPER : "#7b8a95", i + 1);
+      }
+      draw.day(c, 0, 4, SUN, INK, PICK);
+      [SUN, INK, "#c3d0d8"].forEach((colour, i) => draw.day(c, i + 1, 4, colour));
+    })
+  );
+  const block = (col: number, row: number, side: number) => {
+    const geo = new BoxGeometry(0.68, 0.64, 0.7);
+    geo.clearGroups();
+    const uv = geo.attributes.uv as BufferAttribute;
+    for (let k = 0; k < uv.count; k++) {
+      const front = k >= 16 && k < 20; // the +z face
+      const u = front ? col + 0.01 + uv.getX(k) * 0.98 : side + 0.5;
+      const down = front ? row + 0.99 - uv.getY(k) * 0.98 : 4.5;
+      uv.setXY(k, u / 7, 1 - down / 5);
+    }
+    return geo;
+  };
+  const pickBlock = block((PICK - 1) % 7, Math.floor((PICK - 1) / 7), 2);
+  const pickedBlock = block(0, 4, 1);
   const days = Array.from({ length: 28 }, (_, i) => {
     const n = i + 1;
     const open = OPEN.has(n);
-    const face = flat(texture(128, 128, (c) => draw.day(c, n, open ? INK : "#d9e2e8", open ? PAPER : "#7b8a95")));
-    const side = open ? black : new MeshStandardMaterial({ color: "#c3d0d8", roughness: 0.9 });
-    const m = slab(0.68, 0.64, 0.7, [side, side, side, side, face, side]);
+    const m = new Mesh(n === PICK ? pickBlock : block(i % 7, Math.floor(i / 7), open ? 2 : 3), sheet);
+    m.castShadow = open; // the closed ones barely leave the page
+    m.receiveShadow = true;
     m.userData.x = ((i % 7) - 3) * 0.79;
     m.userData.y = 0.6 - Math.floor(i / 7) * 0.75;
     floor.add(m);
     return { m, n, open };
   });
-  const pickedFace = flat(texture(128, 128, (c) => draw.day(c, PICK, SUN, INK)));
+  await breathe();
 
   // 4. BOOKED, standing on its own ticket.
   const booked = letters("BOOKED", 0.24, signYellow, black);
@@ -320,6 +393,7 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
     scene.add(group);
     return { group, rows };
   });
+  await breathe();
   const pen = machine();
   scene.add(pen);
 
@@ -435,12 +509,7 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
       const height = (free ? 0.5 : 0.1) + (n === PICK ? chosen * 0.6 : 0);
       m.scale.z = Math.max(0.01, (up * height) / 0.7);
       m.position.set(m.userData.x, m.userData.y, (up * height) / 2);
-      if (n === PICK) {
-        const mats = m.material as MeshStandardMaterial[];
-        const on = chosen > 0.4;
-        mats[4] = on ? pickedFace : (m.userData.face ??= mats[4]);
-        for (const s of [0, 1, 2, 3]) mats[s] = on ? yellow : black;
-      }
+      if (n === PICK) m.geometry = chosen > 0.4 ? pickedBlock : pickBlock;
     });
 
     // 4. Booked
@@ -540,27 +609,33 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   let pace = 0.016;
   let checked = 0;
   let quality = 2;
+  let wasBusy = false;
+  let fitted = "";
   function keepUp(dt: number) {
     pace += (dt - pace) * 0.05;
-    if (quality === 0 || ++checked < 70 || pace < 0.03) return;
+    if (quality === 0 || ++checked < 45 || pace < 0.024) return;
     checked = 0;
     pace = 0.016;
     quality -= 1;
     if (quality === 1) {
-      renderer.setPixelRatio(1);
+      fitted = "";
       resize();
     } else sun.castShadow = false;
   }
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
+    // Nothing is moving but the idle sway: half the frames look the same and spare the battery.
+    const busy = t !== target || Math.abs(turnSpeed) > 0.0005 || Math.abs(pointer.x - pointer.sx) + Math.abs(pointer.y - pointer.sy) > 0.01 || since < 2;
+    if (!busy && now - last < 30) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     clock += dt;
     since += dt;
     t += (target - t) * (1 - Math.exp(-dt * 9));
     if (Math.abs(target - t) < 0.0004) t = target;
-    keepUp(dt);
+    if (busy && wasBusy) keepUp(dt);
+    wasBusy = busy;
     turn += turnSpeed * dt * 60;
     turnSpeed *= Math.exp(-dt * 3.2);
     turn *= Math.exp(-dt * 0.9);
@@ -571,6 +646,12 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   function resize() {
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
+    // Phones fire resize whenever a toolbar slides; rebuilding the same canvas would flicker.
+    if (fitted === `${width}x${height}`) return;
+    fitted = `${width}x${height}`;
+    // Sharp, but never more pixels than a phone or a big monitor can fill every frame.
+    const sharp = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.4e6 / (width * height)));
+    renderer.setPixelRatio(quality < 2 ? Math.min(1, sharp) : sharp);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -582,6 +663,40 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   }
 
   resize();
+
+  // Prepare everything now, a piece at a time, so nothing is uploaded or compiled mid-scroll.
+  const dispose = () => {
+    cancelAnimationFrame(raf);
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        (mat as MeshStandardMaterial).map?.dispose();
+        mat.dispose();
+      }
+    });
+    pickBlock.dispose();
+    pickedBlock.dispose();
+    env.dispose();
+    pmrem.dispose();
+    renderer.dispose();
+  };
+  const maps = new Set<Texture>();
+  scene.traverse((o) => {
+    const mats = (o as Mesh).material as MeshStandardMaterial | MeshStandardMaterial[] | undefined;
+    for (const mat of Array.isArray(mats) ? mats : mats ? [mats] : []) if (mat.map) maps.add(mat.map);
+  });
+  await renderer.compileAsync(scene, camera);
+  for (const map of maps) {
+    if (cancelled()) break;
+    renderer.initTexture(map);
+    await breathe();
+  }
+  if (cancelled()) {
+    dispose();
+    return null;
+  }
 
   return {
     seek(v) {
@@ -611,20 +726,6 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
         raf = requestAnimationFrame(frame);
       } else cancelAnimationFrame(raf);
     },
-    dispose() {
-      cancelAnimationFrame(raf);
-      scene.traverse((o) => {
-        const m = o as Mesh;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-          (mat as MeshStandardMaterial).map?.dispose();
-          mat.dispose();
-        }
-      });
-      env.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-    },
+    dispose,
   };
 }
