@@ -163,3 +163,117 @@ div:has(> input[type="range"].opacity-0:focus-visible) {
   -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
 }
+
+/* ---- Home: the 3D book and the words in front of it ---- */
+.stage-view {
+  position: absolute;
+  inset-inline: 0;
+}
+.stage {
+  isolation: isolate;
+}
+.stage-title {
+  position: absolute;
+  z-index: -1; /* behind the picture of the book */
+  inset-inline: 0;
+  top: 9.6svh;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 21svh;
+  line-height: 0.86;
+}
+@media (min-width: 640px) {
+  .stage-title {
+    font-size: min(27.2vw, 49svh);
+    top: max(74px, 8.5svh);
+    line-height: 1;
+  }
+}
+.stage-poster {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.stage-view canvas {
+  opacity: 0;
+}
+/* The still version: a stack of colour panels, each with a picture. */
+.stage[data-stage="still"] .stage-chapter {
+  padding-block: 3.5rem;
+}
+.stage[data-stage="still"] .stage-chapter:nth-child(3n) {
+  background: rgb(var(--sun));
+}
+.stage[data-stage="still"] .stage-chapter:nth-child(4) {
+  background: #fff;
+}
+@media (min-width: 1024px) {
+  .stage[data-stage="still"] .stage-pin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+.stage:not([data-stage="still"]) .stage-view {
+  position: sticky;
+}
+.stage[data-stage="live"] .stage-view canvas {
+  opacity: 1;
+}
+.stage[data-stage="live"] .stage-poster {
+  display: none;
+}
+/* The same word is standing in the scene, so this one steps aside but is still read out. */
+.stage[data-stage="live"] .stage-title {
+  color: transparent;
+  user-select: none;
+}
+.stage:not([data-stage="still"]) .stage-words {
+  margin-top: -100svh;
+}
+.stage:not([data-stage="still"]) .stage-chapter {
+  height: 215svh;
+  padding: 0;
+}
+.stage:not([data-stage="still"]) .stage-chapter:last-child {
+  height: 165svh;
+}
+.stage:not([data-stage="still"]) .stage-pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100svh;
+  align-items: flex-end;
+  padding-bottom: 1.75rem;
+}
+.stage-heading {
+  font-size: clamp(3.6rem, 9vw, 8rem);
+}
+@media (orientation: landscape) {
+  .stage-heading {
+    font-size: clamp(2.6rem, min(8.4vw, 17svh), 8.6rem);
+  }
+  .stage:not([data-stage="still"]) .stage-pin {
+    align-items: center;
+    padding-bottom: 0;
+  }
+}
+
+/* Promises swing up like a page being lifted. */
+@supports (animation-timeline: view()) {
+  @keyframes swing-up {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(-58deg) translateY(60px);
+    }
+  }
+  .swing {
+    transform-origin: 50% 0;
+    animation: swing-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 85%;
+  }
+}

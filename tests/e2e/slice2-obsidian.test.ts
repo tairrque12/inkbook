@@ -71,7 +71,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForTimeout(700);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /^inked$/i
+      /^inkbook$/i
     );
     await expect(
       page.getByRole("navigation", { name: /primary/i }).getByRole("link", {
@@ -97,9 +97,10 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     expect(primaryBox!.y + primaryBox!.height).toBeLessThanOrEqual(844);
     expect(secondaryBox!.y + secondaryBox!.height).toBeLessThanOrEqual(844);
 
-    const heroImg = page.getByRole("main").locator("img").first();
-    await expect(heroImg).toBeVisible();
-    await expect(heroImg).toHaveAttribute("src", /cutouts\/MiguelTat/i);
+    // The book: the running 3D scene, or its still picture where 3D isn't available.
+    await expect(page.locator('[data-stage="live"] canvas, [data-stage="still"] .stage-poster')).toBeVisible();
+    // The home page is about inkbook, not one artist's photos.
+    await expect(page.locator('main img[src*="cutouts"]')).toHaveCount(0);
 
     const fontVars = await page.evaluate(() => {
       const html = document.documentElement;
@@ -146,7 +147,7 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
     await page.waitForSelector('h1');
     await page.waitForTimeout(700);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /^inked$/i
+      /^inkbook$/i
     );
 
     const primaryCta = page
