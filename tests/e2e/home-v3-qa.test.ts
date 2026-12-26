@@ -138,3 +138,18 @@ test("reduced motion gets the story as still panels", async ({ page }) => {
   await expect(page.locator('img[src^="/home/step-"]')).toHaveCount(5);
   await assertNoBrokenImages(page);
 });
+
+test("losing the 3D context mid-visit leaves a clean still page", async ({ page }) => {
+  await page.goto("/");
+  // Without WebGL the page is already still, and there is no context to lose.
+  await expect(page.locator('[data-stage="live"], [data-stage="still"]')).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    window.scrollTo(0, window.innerHeight * 4);
+  });
+  await page.locator(".stage canvas").dispatchEvent("webglcontextlost");
+  await expect(page.locator('[data-stage="still"]')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(200);
+  await expect(page.locator("[data-words][style], [data-sweep][style]")).toHaveCount(0);
+});

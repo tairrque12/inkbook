@@ -119,6 +119,10 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
 
     const shot = await capture(page, "home-390-fold.png", false);
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
+    // The scroll-driven page is taller than WebKit can photograph, so the whole-page shot is the still version.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.locator('[data-stage="still"]')).toBeVisible();
     await capture(page, "home-390-full.png", true);
 
     const hydrationNoise = consoleErrors.filter(
@@ -163,6 +167,10 @@ test.describe("Slice 2 — Option C Search-First Discovery homepage", () => {
 
     const shot = await capture(page, "home-1440-fold.png", false);
     expect(shot.scrollWidth).toBeLessThanOrEqual(shot.innerWidth);
+    // The scroll-driven page is taller than WebKit can photograph, so the whole-page shot is the still version.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.locator('[data-stage="still"]')).toBeVisible();
     await capture(page, "home-1440-full.png", true);
   });
 

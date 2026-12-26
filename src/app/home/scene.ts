@@ -312,11 +312,13 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
   floor.add(booked.group);
 
   /* ---------- the opening ---------- */
-  const titleRows = small ? ["INK", "BOOK"] : ["INKBOOK"];
-  const title = titleRows.map((word) => {
-    const l = letters(word, 0.3, signYellow, black);
-    scene.add(l.group);
-    return l;
+  // Stacked on a tall screen, one line on a wide one; both exist so turning a phone just swaps them.
+  const [stacked, oneLine] = [["INK", "BOOK"], ["INKBOOK"]].map((words) => {
+    const group = new Group();
+    const rows = words.map((word) => letters(word, 0.3, signYellow, black));
+    rows.forEach((row) => group.add(row.group));
+    scene.add(group);
+    return { group, rows };
   });
   const pen = machine();
   scene.add(pen);
@@ -453,7 +455,9 @@ export function createBookScene(canvas: HTMLCanvasElement, fonts: Fonts, small: 
     // Title: stands behind the book, then scatters.
     const away = smooth(0.06, 0.8, t);
     let shelf = Math.min(H * 0.394, H / 2 - headroom);
-    title.forEach((row, r) => {
+    stacked.group.visible = tall;
+    oneLine.group.visible = !tall;
+    (tall ? stacked : oneLine).rows.forEach((row, r) => {
       row.group.visible = away < 0.995;
       const s = Math.min((W * (tall ? 0.92 : 0.93)) / row.width, H * (tall ? 0.168 : 0.4));
       row.group.scale.setScalar(s);

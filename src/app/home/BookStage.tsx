@@ -72,7 +72,8 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
       const sweeps = Array.from(stage.querySelectorAll<HTMLElement>("[data-sweep]"));
       const story = () => {
         // Each part is "reached" halfway through the stretch it stays pinned for.
-        const vh = window.innerHeight;
+        // The canvas is one small-viewport tall, like the chapters; innerHeight changes as phone toolbars hide.
+        const vh = surface.clientHeight;
         const stops = parts.map((el) => {
           const box = el.getBoundingClientRect();
           return box.top + (box.height - vh) / 2;
@@ -91,7 +92,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         scene.seek(at);
         // Words fade as they leave, so they never cross the book.
         words.forEach((el) => {
-          const left = -(el.closest(".stage-pin, .stage-hero") as HTMLElement).getBoundingClientRect().top / window.innerHeight;
+          const left = -(el.closest(".stage-pin, .stage-hero") as HTMLElement).getBoundingClientRect().top / surface.clientHeight;
           el.style.opacity = String(1 - clamp((left - 0.02) / 0.2));
         });
         sweeps.forEach((el, i) => {
@@ -126,9 +127,11 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         inView = entry.isIntersecting;
         run();
       });
-      const onLost = (e: Event) => {
-        e.preventDefault();
-        scene.setRunning(false);
+      const onLost = () => {
+        stop();
+        stop = () => {};
+        words.forEach((el) => el.removeAttribute("style"));
+        sweeps.forEach((el) => el.removeAttribute("style"));
         setMode("still");
       };
 
@@ -185,7 +188,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
 
   return (
     <div ref={root} data-stage={mode} className="stage relative -mt-[66px]">
-      <div aria-hidden className="stage-view top-0 h-[100svh] overflow-hidden">
+      <div aria-hidden className="stage-view top-0 h-[100lvh] overflow-hidden">
         {SWEEPS.map((s, i) => (
           <div key={i} data-sweep className={`invisible absolute inset-0 ${s.className}`} />
         ))}
@@ -195,7 +198,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
           {/* eslint-disable-next-line @next/next/no-img-element -- already sized, needs art direction */}
           <img src="/home/book.webp" alt="" className="stage-poster" fetchPriority="high" />
         </picture>
-        <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
+        <canvas ref={canvas} className="absolute inset-x-0 top-0 h-[100svh] w-full" />
       </div>
 
       <div className="stage-words relative">
