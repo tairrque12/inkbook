@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, type FormEvent } from "react";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import { formatCityDisplay } from "@/lib/format-city";
 import {
@@ -25,6 +26,13 @@ function chipFilterKind(
   chip: (typeof HERO_CHIPS)[number]
 ): "city" | "style" {
   return chip.includes(",") ? "city" : "style";
+}
+
+/** Phone-sized versions of the photo, for the sources next.config lets us resize; others load as they are. */
+function resized(src: string) {
+  if (!/^\/(?!\/)|^https:\/\/wzufdoabgureypvkahwn\.supabase\.co\//.test(src)) return {};
+  const { srcSet, sizes } = getImageProps({ src, alt: "", fill: true, sizes: "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw" }).props;
+  return { srcSet, sizes };
 }
 
 function artistMonogram(name: string): string {
@@ -177,7 +185,19 @@ export function SearchArtists({
 
   const resultsBlock = showResults ? (
     loading ? (
-      <p className={`text-graphite text-sm ${isHero ? "mt-4" : ""}`}>Loading artists…</p>
+      <div className={isHero ? "mt-4" : ""}>
+        <p className={isHero ? "text-graphite text-sm" : "sr-only"}>Loading artists…</p>
+        {!isHero && (
+          // Same shape as the results, so nothing jumps when they arrive.
+          <div aria-hidden className="grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((n) => (
+              <div key={n} className="pb-[88px]">
+                <div className="aspect-[4/5] w-full rounded-md bg-sheet/40" />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     ) : results.length === 0 ? (
       <p className={`text-graphite text-sm ${isHero ? "mt-4" : ""}`}>
         No artists found{query ? ` for "${query}"` : ""}.
@@ -187,7 +207,7 @@ export function SearchArtists({
         className={isHero ? "mt-4 flex flex-col gap-2" : "grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"}
         role="list"
       >
-        {results.map((artist) => (
+        {results.map((artist, i) => (
           <li key={artist.slug}>
             <Link
               href={`/${artist.slug}`}
@@ -197,8 +217,14 @@ export function SearchArtists({
                 className={`relative block shrink-0 overflow-hidden rounded-md bg-sheet ${isHero ? "h-16 w-16" : "aspect-[4/5] w-full"}`}
               >
                 {artist.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- arbitrary Supabase Storage URLs; avoid next.config remotePatterns
-                  <img src={artist.thumbnail} alt="" className="h-full w-full object-cover" />
+                  // eslint-disable-next-line @next/next/no-img-element -- the photo can live on any host
+                  <img
+                    loading={i > 0 ? "lazy" : undefined}
+                    {...resized(artist.thumbnail)}
+                    src={artist.thumbnail}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <span
                     aria-hidden="true"

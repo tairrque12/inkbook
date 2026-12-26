@@ -11,6 +11,15 @@ export function readyStencil(imageUrl: string): string | null {
 /** In the order they stand in the line-up. */
 const CUTOUTS = ["MiguelTat1", "MiguelTat6", "MiguelTat3", "9FinalVersion", "MiguelTat2"];
 
+/** Pixel size of each cut-out, so the line-up holds its shape before the pictures arrive. */
+export const CUTOUT_SIZES = [
+  [278, 891],
+  [488, 1383],
+  [440, 1286],
+  [446, 1450],
+  [860, 1472],
+] as const;
+
 /** Sleeves cut out of their photo background, for pieces where the whole limb is in frame. */
 export function cutout(imageUrl: string): string | null {
   const name = /^\/portfolio\/([\w-]+)\.JPEG$/i.exec(imageUrl)?.[1];

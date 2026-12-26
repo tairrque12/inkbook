@@ -138,3 +138,29 @@ test("reduced motion gets the story as still panels", async ({ page }) => {
   await expect(page.locator('img[src^="/home/step-"]')).toHaveCount(5);
   await assertNoBrokenImages(page);
 });
+
+/** The page declines software WebGL, which is all a test browser has. Let it run anyway. */
+async function allowSoftware3D(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+      return real.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    } as typeof real;
+  });
+}
+
+test("losing the 3D context mid-visit leaves a clean still page", async ({ page }) => {
+  await allowSoftware3D(page);
+  await page.goto("/");
+  // Without WebGL the page is already still, and there is no context to lose.
+  await expect(page.locator('[data-stage="live"], [data-stage="still"]')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    window.scrollTo(0, window.innerHeight * 4);
+  });
+  await page.locator(".stage canvas").dispatchEvent("webglcontextlost");
+  await expect(page.locator('[data-stage="still"]')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(200);
+  await expect(page.locator("[data-words][style], [data-sweep][style]")).toHaveCount(0);
+});

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { PortfolioItem } from "@/lib/mock-artists";
-import { cutout, cutoutOrder } from "@/lib/stencil";
+import { cutout, cutoutOrder, CUTOUT_SIZES } from "@/lib/stencil";
 
 export interface Sleeve {
   id: string;
@@ -43,9 +43,17 @@ export function LineupHero({
   aboveDock?: boolean;
   children: ReactNode;
 }) {
-  const inside = (s: Sleeve) => (
+  const inside = (s: Sleeve, i: number) => (
     // eslint-disable-next-line @next/next/no-img-element -- transparent cut-out, already sized
-    <img src={s.src} alt={s.title} draggable={false} className="h-full w-auto max-w-none" />
+    <img
+      loading={i > 1 ? "lazy" : undefined} // a phone shows two; the rest wait until they're near
+      width={CUTOUT_SIZES[cutoutOrder(s.src)]?.[0]}
+      height={CUTOUT_SIZES[cutoutOrder(s.src)]?.[1]}
+      src={s.src}
+      alt={s.title}
+      draggable={false}
+      className="h-full w-auto max-w-none"
+    />
   );
   return (
     <section
@@ -69,11 +77,11 @@ export function LineupHero({
           >
             {href ? (
               <Link href={href(s.id)} className="sleeve block h-full">
-                {inside(s)}
+                {inside(s, i)}
               </Link>
             ) : (
               <button type="button" className="sleeve block h-full" onClick={(e) => onPick?.(s.index, e.currentTarget)}>
-                {inside(s)}
+                {inside(s, i)}
               </button>
             )}
           </li>

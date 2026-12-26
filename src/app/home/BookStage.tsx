@@ -64,44 +64,62 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
       const first = (list: string) => list.split(",")[0];
       await Promise.allSettled([document.fonts.load(`900 40px ${first(fonts.display)}`), document.fonts.load(`700 40px ${first(fonts.body)}`)]);
       if (gone) return;
-      const scene = createBookScene(surface, fonts, window.innerWidth / window.innerHeight < 0.95);
+      const scene = await createBookScene(surface, fonts, window.innerWidth / window.innerHeight < 0.95, () => gone);
+      if (!scene) return;
+      if (gone) {
+        scene.dispose();
+        return;
+      }
       book.current = scene;
 
       const parts = Array.from(stage.querySelectorAll<HTMLElement>("[data-chapter]"));
       const words = Array.from(stage.querySelectorAll<HTMLElement>("[data-words]"));
       const sweeps = Array.from(stage.querySelectorAll<HTMLElement>("[data-sweep]"));
-      const story = () => {
-        // Each part is "reached" halfway through the stretch it stays pinned for.
-        const vh = window.innerHeight;
-        const stops = parts.map((el) => {
+      // Measured once per layout; scrolling is then only arithmetic and never forces a reflow.
+      let vh = 1;
+      let stops: number[] = [];
+      let leaves: { el: HTMLElement; at: number; was: number }[] = [];
+      const measure = () => {
+        // The canvas is one small-viewport tall, like the chapters; innerHeight changes as phone toolbars hide.
+        vh = surface.clientHeight || 1;
+        const boxes = parts.map((el) => {
           const box = el.getBoundingClientRect();
-          return box.top + (box.height - vh) / 2;
+          return { top: box.top + window.scrollY, height: box.height };
         });
+        // Each part is "reached" halfway through the stretch it stays pinned for...
+        stops = boxes.map((b) => b.top + (b.height - vh) / 2);
+        // ...and its words start to leave when that stretch ends.
+        leaves = words.map((el, i) => ({ el, at: boxes[i].top + boxes[i].height - vh, was: -1 }));
+      };
+      const covered = sweeps.map(() => -1);
+      const onScroll = () => {
+        const y = window.scrollY;
         let at = stops.length - 1;
         for (let i = 0; i < stops.length - 1; i++) {
-          if (stops[i + 1] > 0) {
-            at = i + clamp(-stops[i] / (stops[i + 1] - stops[i]));
+          if (stops[i + 1] > y) {
+            at = i + clamp((y - stops[i]) / (stops[i + 1] - stops[i]));
             break;
           }
         }
-        return at;
-      };
-      const onScroll = () => {
-        const at = story();
         scene.seek(at);
         // Words fade as they leave, so they never cross the book.
-        words.forEach((el) => {
-          const left = -(el.closest(".stage-pin, .stage-hero") as HTMLElement).getBoundingClientRect().top / window.innerHeight;
-          el.style.opacity = String(1 - clamp((left - 0.02) / 0.2));
+        leaves.forEach((leaf) => {
+          const show = 1 - clamp(((y - leaf.at) / vh - 0.02) / 0.2);
+          if (show === leaf.was) return;
+          leaf.was = show;
+          leaf.el.style.opacity = String(show);
         });
         sweeps.forEach((el, i) => {
           const k = clamp((at - SWEEPS[i].from) / (SWEEPS[i].to - SWEEPS[i].from));
+          if (k === covered[i]) return;
+          covered[i] = k;
           el.style.visibility = k > 0 ? "visible" : "hidden";
-          el.style.clipPath = `circle(${k * k * 190}% at ${i % 2 ? 30 : 75}% 110%)`;
+          el.style.clipPath = k < 1 ? `circle(${k * k * 190}% at ${i % 2 ? 30 : 75}% 110%)` : "none";
         });
       };
       const onResize = () => {
         scene.resize();
+        measure();
         onScroll();
       };
       const onMove = (e: PointerEvent) => {
@@ -126,9 +144,11 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         inView = entry.isIntersecting;
         run();
       });
-      const onLost = (e: Event) => {
-        e.preventDefault();
-        scene.setRunning(false);
+      const onLost = () => {
+        stop();
+        stop = () => {};
+        words.forEach((el) => el.removeAttribute("style"));
+        sweeps.forEach((el) => el.removeAttribute("style"));
         setMode("still");
       };
 
@@ -156,7 +176,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
         scene.dispose();
         book.current = null;
       };
-      onScroll();
+      onResize();
       run();
       setMode("live");
     }
@@ -185,7 +205,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
 
   return (
     <div ref={root} data-stage={mode} className="stage relative -mt-[66px]">
-      <div aria-hidden className="stage-view top-0 h-[100svh] overflow-hidden">
+      <div aria-hidden className="stage-view top-0 h-[100lvh] overflow-hidden">
         {SWEEPS.map((s, i) => (
           <div key={i} data-sweep className={`invisible absolute inset-0 ${s.className}`} />
         ))}
@@ -195,7 +215,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
           {/* eslint-disable-next-line @next/next/no-img-element -- already sized, needs art direction */}
           <img src="/home/book.webp" alt="" className="stage-poster" fetchPriority="high" />
         </picture>
-        <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
+        <canvas ref={canvas} className="absolute inset-x-0 top-0 h-[100svh] w-full" />
       </div>
 
       <div className="stage-words relative">
