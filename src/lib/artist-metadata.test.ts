@@ -52,6 +52,7 @@ describe("buildArtistMetadata", () => {
     expect(meta.openGraph?.images).toEqual([
       { url: "/portfolio/MiguelTat1.JPEG" },
     ]);
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image", images: ["/portfolio/MiguelTat1.JPEG"] });
   });
 
   it("builds metadata for a DB-shaped artist with absolute hero image", () => {
@@ -85,7 +86,13 @@ describe("buildArtistMetadata", () => {
       portfolio: [],
     });
     expect(meta.title).toBe("Miguel — Tattoo Artist | InkBook");
-    expect(meta.openGraph?.images).toBeUndefined();
+    // No photo of their own yet, so the InkBook card is shared instead.
+    expect(meta.openGraph?.images).toMatchObject([{ url: "/og.png" }]);
+  });
+
+  it("keeps an artist with no work out of search until their first piece", () => {
+    expect(buildArtistMetadata({ ...miguelLike, portfolio: [] }).robots).toEqual({ index: false, follow: true });
+    expect(buildArtistMetadata(miguelLike).robots).toBeUndefined();
   });
 
   it("falls back description to styles/city when bio is empty", () => {

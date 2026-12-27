@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { captureArtistMilestone } from "@/lib/posthog";
 
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
@@ -116,6 +117,7 @@ export function AvailabilityEditor({
         return;
       }
       setSaved(true);
+      if (selected.size > 0) captureArtistMilestone("artist_availability_set", slug);
       onSaved?.(Array.from(selected));
     } catch {
       setError("Network error. Please try again.");

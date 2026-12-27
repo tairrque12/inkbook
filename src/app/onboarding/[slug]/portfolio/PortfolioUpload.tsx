@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { captureOnboardingStep } from "@/lib/posthog";
 import { setPendingPortfolioFiles } from "@/lib/onboarding-store";
 
 const MAX_PORTFOLIO_IMAGES = 15;
@@ -53,11 +54,13 @@ export function PortfolioUpload({ slug, plan }: { slug: string; plan: string }) 
   function handleContinue() {
     // Stash files in the module store — they'll be uploaded after account creation
     setPendingPortfolioFiles(entries.map((e) => e.file));
+    captureOnboardingStep("completed", 4, { skipped: entries.length === 0 });
     router.push(`/onboarding/${slug}/pricing?plan=${plan}`);
   }
 
   function handleSkip() {
     setPendingPortfolioFiles([]);
+    captureOnboardingStep("completed", 4, { skipped: true });
     router.push(`/onboarding/${slug}/pricing?plan=${plan}`);
   }
 

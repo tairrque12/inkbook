@@ -114,9 +114,12 @@ test.describe("Slice 5 — Guided booking", () => {
     await expect(page.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
     await expect(page.getByTestId("pinned-reference-pill")).toContainText(/Starting from/i);
     await shot("booking-step1-390.png");
+    // The piece they came from is enough to go on; dropping it says what's needed.
+    await page.getByRole("button", { name: "Pick another", exact: true }).click();
     await next.click();
     await expect(page.getByTestId("booking-step-1").getByRole("alert")).toBeVisible();
     await expect(page.getByLabel("Your idea")).toBeFocused();
+    await page.getByRole("button", { name: /^Start from / }).first().click();
     await page.getByLabel("Your idea").fill("Black and grey realism sleeve inspired by this piece");
     await next.click();
 
@@ -179,10 +182,9 @@ test.describe("Slice 5 — Guided booking", () => {
     await page.goto("/miguel");
     await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
     await page.getByTestId("calendar-grid").getByRole("button", { name: /2026-12-22/i }).click();
-    await expect(page.getByText(/Tue, Dec 22 selected/i)).toBeVisible();
-    await page.getByRole("button", { name: /Book this day/i }).click();
     await expect(page.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
-    await page.getByLabel("Your idea").fill("Koi");
+    await expect(page.getByTestId("booking-choices")).toContainText("Tue, Dec 22");
+    await page.getByRole("switch", { name: /Not sure yet/i }).click();
     const next = page.getByRole("button", { name: "Next", exact: true });
     await next.click();
     await page.getByTestId("booking-step-2").getByRole("button", { name: "Forearm", exact: true }).click();
@@ -196,6 +198,42 @@ test.describe("Slice 5 — Guided booking", () => {
       innerWidth: window.innerWidth,
     }));
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+  });
+
+  test("a pricing card tapped on the page stays picked all the way to the request", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockAvailability(page);
+    await page.route("**/api/contact", (route) => route.fulfill({ json: { success: true } }));
+    await page.goto("/miguel");
+    await page.getByRole("tab", { name: /Calendar & Pricing/i }).click();
+    await page.getByRole("button", { name: /^Half Day/ }).click();
+    await expect(page.getByTestId("booking-choices")).toContainText("Half Day");
+    await page.getByRole("switch", { name: /Not sure yet/i }).click();
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+
+    // Placement by typing instead of tapping the body.
+    const body = page.getByTestId("booking-step-2");
+    await body.locator("#placement-search").fill("calf");
+    await body.getByTestId("placement-list").getByRole("button").first().click();
+    await expect(body.getByRole("button", { name: /^Half Day/ })).toHaveAttribute("aria-pressed", "true");
+    await next.click();
+    await page.getByTestId("booking-step-3").getByRole("switch", { name: /flexible/i }).click();
+    await next.click();
+
+    await expect(page.getByTestId("booking-summary")).toContainText(/Miguel.*lower leg.*Flexible.*\$/i);
+    await expect(
+      page.getByText("No account needed. Nothing to pay today — the artist reviews your request first.")
+    ).toBeVisible();
+    await page.getByLabel("Your name").fill("Test Client");
+    await page.getByLabel("Email").fill("client@example.test");
+    const sent = page.waitForRequest((req) => req.url().endsWith("/api/contact") && req.method() === "POST");
+    await page.getByRole("button", { name: "Send to Miguel" }).click();
+    const payload = (await sent).postDataJSON();
+    expect(payload.sessionTier).toMatch(/Half Day/);
+    expect(payload.placement).toBe("Leg");
+    expect(payload.brief).toMatchObject({ view: "back" });
+    expect(payload.brief.zone).toMatch(/lower-leg|calf/);
   });
 
   test("desktop 1440×900: the ticket fills in beside the questions", async ({ page }) => {

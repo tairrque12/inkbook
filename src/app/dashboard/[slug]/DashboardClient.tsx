@@ -120,6 +120,15 @@ export function DashboardClient({ slug, name, plan, initialPricing, initialAvail
           </div>
         </div>
 
+        {portfolio.length === 0 && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 bg-sun px-4 py-3">
+            <p className="font-semibold">Your page works, but it isn&apos;t in the artist directory or on Google yet. Add one photo and it will be.</p>
+            <button type="button" onClick={() => setTab("portfolio")} className="btn bg-ink text-white">
+              Add a photo
+            </button>
+          </div>
+        )}
+
         <div role="group" aria-label="Dashboard sections" className="mt-7 flex gap-6 overflow-x-auto border-b border-line">
           {tabs.map((t) => (
             <button

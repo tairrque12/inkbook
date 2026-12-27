@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   applyPostHogRoutePolicy,
   bootstrapPostHog,
+  flushWaitingPostHogEvents,
   identifyPostHogUser,
   isPostHogCaptureHost,
   isPostHogExcludedPath,
@@ -23,7 +24,7 @@ import {
  * - No-op when NEXT_PUBLIC_POSTHOG_KEY is unset (local/CI/preview).
  * - No-op on non-production hosts (localhost, 127.0.0.1, *.vercel.app).
  * - Never loads or captures on fully excluded private routes (`/admin`, …).
- * - On `/login` / `/signup`: events + identify allowed; Session Replay off.
+ * - On `/login`, `/signup`, `/dashboard`: events + identify allowed; Session Replay off.
  * - On client navigation into an excluded route: stops recording + opts out.
  * - Emits app.web.page_load_ms (OTLP) on public document loads.
  * - Privacy-safe identify from `/api/auth/me` (opaque id only).
@@ -41,7 +42,8 @@ export function PostHogAnalytics() {
   const key = resolvePostHogKey(process.env.NEXT_PUBLIC_POSTHOG_KEY);
   const host = resolvePostHogHost(process.env.NEXT_PUBLIC_POSTHOG_HOST);
 
-  useEffect(() => {
+  // Layout effect: it has to run before the page's own effects send their events.
+  useLayoutEffect(() => {
     if (!key || !isPostHogCaptureHost(window.location.hostname)) {
       return;
     }
@@ -69,6 +71,7 @@ export function PostHogAnalytics() {
       }
     );
     applyPostHogRoutePolicy(client, pathname);
+    flushWaitingPostHogEvents(client);
 
     // SPA navigations: capture $pageview after the initial automatic one.
     if (

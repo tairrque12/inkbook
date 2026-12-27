@@ -11,10 +11,11 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
     await page.goto("/signup");
-    await expect(page.locator('input[autocomplete="name"]')).toBeVisible();
-    await expect(
-      page.locator("span").filter({ hasText: /^ink-book\.com\/$/ })
-    ).toBeVisible();
+    await expect(page.getByLabel("Artist or studio name")).toBeVisible();
+    // Step 1 is email and name, with the page filling in beside it.
+    await expect(page.getByLabel("Password")).toHaveCount(0);
+    await page.getByLabel("Artist or studio name").fill("Rosa Vega");
+    await expect(page.getByTestId("page-preview")).toContainText("ink-book.com/rosa-vega");
 
     // Give hydration a beat, then assert no #418 / hydration mismatch noise
     await page.waitForTimeout(500);
@@ -31,8 +32,8 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
 
   test("homepage shows Option C two-sided hero copy", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /^inkbook$/i
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /Tattoo booking software, out of the DMs/i
     );
     await expect(page.locator("body")).not.toContainText("Live in 3 clicks");
     await expect(page.locator("body")).not.toContainText("Live in 6 quick steps");
@@ -90,26 +91,15 @@ test.describe("Slice 1 — signup hydration, homepage copy, nav, artists", () =>
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
   });
 
-  test("/artists normalizes city display casing", async ({ page }) => {
-    await page.route("**/api/artists", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            slug: "case-test",
-            name: "Case Test",
-            location: "austin, tx",
-            styles: ["Realism"],
-            bio: "",
-          },
-        ]),
-      });
-    });
+  test("/artists arrives with the artists already in the page", async ({ page }) => {
+    const html = await (await page.request.get("/artists")).text();
+    expect(html).toContain('href="/miguel"');
+    expect(html).toContain("Austin, TX");
+    expect(html).not.toContain("Loading artists");
 
+    // Still works with the API down: nothing is fetched for the list.
+    await page.route("**/api/artists", (route) => route.abort());
     await page.goto("/artists");
-    await expect(page.getByText("Austin, TX", { exact: true })).toBeVisible();
-    // Regex is case-sensitive — ensure raw lowercase is not rendered
-    await expect(page.getByText(/^austin, tx$/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /miguel/i })).toBeVisible();
   });
 });

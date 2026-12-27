@@ -16,6 +16,7 @@ import { useLiveAvailability } from "./useLiveAvailability";
 import {
   captureArtistProfileViewed,
   captureBookingRequestStarted,
+  type BookingEntryPoint,
 } from "@/lib/posthog";
 import { instagramHandle } from "@/lib/homepage-availability";
 import { readyStencil } from "@/lib/stencil";
@@ -28,6 +29,7 @@ import { BookingDrawer, type BookingDrawerStep } from "./BookingDrawer";
 type ProfileTab = "work" | "calendar" | "about";
 
 interface BookingOpenState {
+  entry: BookingEntryPoint;
   step: BookingDrawerStep;
   flexible?: boolean;
 }
@@ -139,11 +141,12 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
   const showHero = tab === "work";
 
   const openBooking = useCallback(
-    (opts?: { step?: BookingDrawerStep; flexible?: boolean }) => {
+    (entry: BookingEntryPoint, opts?: { step?: BookingDrawerStep; flexible?: boolean }) => {
       bookTriggerRef.current =
         (document.activeElement as HTMLButtonElement | null) ?? bookTriggerRef.current;
       captureBookingRequestStarted({ slug: artist.slug, id: artist.id });
       setBookingOpen({
+        entry,
         step: opts?.step ?? 1,
         flexible: opts?.flexible ?? false,
       });
@@ -151,22 +154,17 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
     [artist.slug, artist.id]
   );
 
-  const goToBooking = useCallback(() => {
-    openBooking({ step: 1 });
-  }, [openBooking]);
+  const goToBooking = useCallback(() => openBooking("book_button"), [openBooking]);
 
-  const selectDate = useCallback((date: string) => {
-    setSelectedDate(date);
-    setTab("calendar");
-  }, []);
+  const bookDate = useCallback(
+    (date: string) => {
+      setSelectedDate(date);
+      openBooking("calendar_date");
+    },
+    [openBooking]
+  );
 
-  const requestSelectedDate = useCallback(() => {
-    openBooking({ step: 1, flexible: false });
-  }, [openBooking]);
-
-  const requestFlexible = useCallback(() => {
-    openBooking({ step: 1, flexible: true });
-  }, [openBooking]);
+  const requestFlexible = useCallback(() => openBooking("flexible_cta", { flexible: true }), [openBooking]);
 
   function toggleSave(id: string) {
     setSavedIds((prev) => {
@@ -195,14 +193,14 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
       setPreferredBudget(`${tier.label} · ${tier.price}`);
     }
     setSheetIndex(null);
-    openBooking({ step: 1 });
+    openBooking("piece_sheet");
   }
 
   function selectTier(tier: PricingTier) {
     // A new object each time, so choosing the same session again still counts as choosing it.
     setSelectedTier({ ...tier });
     setPreferredBudget(`${tier.label} · ${tier.price}`);
-    openBooking({ step: 1 });
+    openBooking("pricing_card");
   }
 
   return (
@@ -264,10 +262,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
                     <li key={date}>
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedDate(date);
-                          openBooking({ step: 1 });
-                        }}
+                        onClick={() => bookDate(date)}
                         className="btn btn-line"
                       >
                         {formatNextOpenDate(date)}
@@ -386,7 +381,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
               location={artist.location}
               openDates={openDates}
               selectedDate={selectedDate}
-              onSelectDate={selectDate}
+              onSelectDate={bookDate}
               onRequestFlexible={requestFlexible}
               syncedLive={syncedLive}
               loading={availabilityLoading}
@@ -462,7 +457,7 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
           <button
             ref={bookTriggerRef}
             type="button"
-            onClick={selectedDate ? requestSelectedDate : goToBooking}
+            onClick={goToBooking}
             className="btn btn-primary shrink-0"
           >
             {selectedDate ? (
@@ -511,7 +506,8 @@ export function ArtistProfileShell({ artist }: { artist: ArtistProfile }) {
         pinnedReference={pinnedReference}
         pieces={artist.portfolio}
         onPinPiece={setPinnedReference}
-        initialStep={1}
+        initialStep={bookingOpen?.step ?? 1}
+        entryPoint={bookingOpen?.entry}
         initialFlexible={bookingOpen?.flexible ?? false}
         initialTier={selectedTier}
         initialDate={selectedDate}

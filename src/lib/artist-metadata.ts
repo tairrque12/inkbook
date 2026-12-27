@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { ArtistProfile } from "./mock-artists";
 import { formatCityDisplay } from "./format-city";
-import { CANONICAL_ORIGIN } from "./seo";
+import { hasPublishedWork } from "./directory";
+import { CANONICAL_ORIGIN, SHARE_IMAGE } from "./seo";
 
 const SITE_NAME = "InkBook";
 const FALLBACK_DESCRIPTION =
@@ -81,7 +82,11 @@ export function buildArtistMetadata(
       description,
       type: "profile",
       url: canonical,
-      ...(image ? { images: [{ url: image }] } : {}),
+      siteName: SITE_NAME,
+      images: [image ? { url: image } : SHARE_IMAGE],
     },
+    twitter: { card: "summary_large_image", title, description, images: [image ?? SHARE_IMAGE.url] },
+    // Nothing to show a searcher yet. Lifts by itself with the first photo.
+    ...(hasPublishedWork(artist.portfolio) ? {} : { robots: { index: false, follow: true } }),
   };
 }

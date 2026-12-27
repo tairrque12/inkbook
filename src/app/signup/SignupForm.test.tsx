@@ -13,7 +13,29 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
 
+function fillStepOne() {
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.test" } });
+  fireEvent.change(screen.getByLabelText("Artist or studio name"), { target: { value: "Ada Ink" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
 describe("SignupForm", () => {
+  it("asks only for email and name first, and shows the page as they type", () => {
+    render(<SignupForm />);
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your booking link")).not.toBeInTheDocument();
+    expect(screen.getByText("Free to start · Takes ~60 seconds · No credit card required.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Artist or studio name"), { target: { value: "Ada Ink" } });
+    expect(screen.getByTestId("page-preview")).toHaveTextContent("ink-book.com/ada-ink");
+  });
+
+  it("says what is missing instead of moving on", () => {
+    render(<SignupForm />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     push.mockReset();
     sessionStorage.clear();
@@ -59,12 +81,7 @@ describe("SignupForm", () => {
   it("never stores the password in sessionStorage (CodeQL js/clear-text-storage-of-sensitive-data)", async () => {
     render(<SignupForm />);
 
-    fireEvent.change(screen.getByPlaceholderText("Miguel Torres"), {
-      target: { value: "Ada Ink" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
-      target: { value: "ada@example.test" },
-    });
+    fillStepOne();
     fireEvent.change(screen.getByPlaceholderText("8+ characters"), {
       target: { value: "hunter2-secret" },
     });
@@ -76,7 +93,7 @@ describe("SignupForm", () => {
     fireEvent.submit(screen.getByRole("button", { name: /Continue/i }).closest("form")!);
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/onboarding/ada-ink/plan");
+      expect(push).toHaveBeenCalledWith("/onboarding/ada-ink/profile");
     });
 
     const stored = sessionStorage.getItem("inkbook_signup");

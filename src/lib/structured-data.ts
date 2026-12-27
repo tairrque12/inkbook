@@ -1,4 +1,5 @@
 import type { ArtistProfile } from "./mock-artists";
+import type { DirectoryArtist } from "./directory";
 import { CANONICAL_ORIGIN } from "./seo";
 
 export type JsonLd = Record<string, unknown> | Record<string, unknown>[];
@@ -13,17 +14,17 @@ export const TATTOO_BOOKING_SOFTWARE_FAQS: FaqItem[] = [
   {
     question: "Is InkBook free for tattoo artists?",
     answer:
-      "Yes. InkBook’s free plan includes a hosted booking page on ink-book.com, a consultation request form, an availability calendar, and email notifications.",
+      "Yes, $0 a month. You get a hosted booking page on ink-book.com, custom tattoo requests, price ranges, a live calendar and email notifications. There is no paid plan to buy today.",
   },
   {
     question: "Do clients pay or leave a deposit when they request a booking?",
     answer:
-      "No. Clients submit a booking request with scope, preferred dates, and reference photos. You reply with a price, a date and a deposit if you want one. After they accept, they pay you directly through your own payment link.",
+      "No. Clients submit a booking request with scope, preferred dates, and reference photos. You reply with a price, a date and a deposit if you want one. After they accept, they pay you directly through your own Stripe, Square or Cash App link. InkBook never holds the money.",
   },
   {
     question: "How long does setup take?",
     answer:
-      "About six quick steps: create your account, set availability, add pricing, upload portfolio work, finish your profile, and share your ink-book.com link.",
+      "Six short steps: your name and email, your link, your profile, photos, prices and open days. You can skip photos, prices and open days and add them later.",
   },
   {
     question: "Do clients need an InkBook account?",
@@ -48,6 +49,7 @@ export function serializeJsonLd(data: JsonLd): string {
 function organizationNode() {
   return {
     "@type": "Organization",
+    "@id": `${CANONICAL_ORIGIN}/#organization`,
     name: "InkBook",
     url: `${CANONICAL_ORIGIN}/`,
     description:
@@ -58,6 +60,7 @@ function organizationNode() {
 function softwareApplicationNode() {
   return {
     "@type": "SoftwareApplication",
+    "@id": `${CANONICAL_ORIGIN}/#software`,
     name: "InkBook",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
@@ -76,6 +79,26 @@ export function buildHomepageJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@graph": [softwareApplicationNode(), organizationNode()],
+  };
+}
+
+export function buildDirectoryJsonLd(artists: DirectoryArtist[]): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ItemList",
+        name: "Tattoo artists on InkBook",
+        itemListElement: artists.map((artist, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: artist.name,
+          url: `${CANONICAL_ORIGIN}/${artist.slug}`,
+        })),
+      },
+      softwareApplicationNode(),
+      organizationNode(),
+    ],
   };
 }
 
@@ -160,6 +183,8 @@ export function buildArtistProfileJsonLd(artist: ArtistProfile): JsonLd {
       })),
     });
   }
+
+  graph.push(softwareApplicationNode(), organizationNode());
 
   return {
     "@context": "https://schema.org",

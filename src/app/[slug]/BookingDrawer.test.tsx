@@ -75,14 +75,28 @@ describe("BookingDrawer", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
     expect(screen.getByRole("heading", { name: /What are you getting/i })).toBeVisible();
     expect(screen.getByTestId("pinned-reference-pill")).toHaveTextContent(/Cross & Lion Forearm/i);
+    // A picked piece is an idea: no typing needed.
     next();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Tell Miguel a little about it/i);
+    expect(screen.getByTestId("booking-step-2")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Forearm" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("takes “not sure yet” as an answer", () => {
+    renderDrawer({ pinnedReference: null });
+    fireEvent.click(screen.getByRole("switch", { name: /Not sure yet, open to Miguel/i }));
+    next();
+    expect(screen.getByTestId("booking-step-2")).toBeVisible();
+  });
+
+  it("says how to go on when the idea is empty", () => {
+    renderDrawer({ pinnedReference: null });
+    next();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Write a line, pick a piece/i);
     expect(screen.getByLabelText(/Your idea/i).focus).toHaveBeenCalled();
     type(/Your idea/i, "A lion");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     next();
     expect(screen.getByTestId("booking-step-2")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Forearm" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("lets them start from a piece, or drop it", () => {
@@ -244,6 +258,45 @@ describe("BookingDrawer", () => {
     expect(recap).toHaveTextContent(/Full Day/);
     expect(recap).toHaveTextContent(/alex@example.test/);
     expect(recap).toHaveTextContent(/Nothing to pay today/i);
+  });
+
+  it("reports the funnel: how they came in, each step, what was missing, and the send", async () => {
+    const capture = vi.fn();
+    (window as unknown as { posthog?: unknown }).posthog = { init: vi.fn(), register: vi.fn(), capture };
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
+    const { unmount } = renderDrawer({ entryPoint: "calendar_date", pinnedReference: null, selectedDate: "2026-12-22" });
+    expect(screen.getByTestId("booking-choices")).toHaveTextContent("Tue, Dec 22");
+    next();
+    type(/Your idea/i, "Private words about my lion");
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Forearm" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Full Day/ }));
+    next();
+    next();
+    type(/Your name/i, "Alex Client");
+    type(/^Email/i, "alex@example.test");
+    type(/^Instagram/i, "@alex.inks");
+    fireEvent.click(screen.getByRole("button", { name: /Send to Miguel/i }));
+    await screen.findByRole("heading", { name: /Miguel's got it/i });
+    const body = JSON.parse((fetchMock.mock.calls.find((c) => String(c[0]).includes("/api/contact"))![1] as RequestInit).body as string);
+    expect(body.message).toContain("Instagram: @alex.inks");
+    unmount();
+
+    const booking = capture.mock.calls.filter(([event]) => String(event).startsWith("booking_"));
+    expect(booking[0]).toEqual(["booking_drawer_opened", { app: "inkbook", entry_point: "calendar_date", artist_slug: "miguel" }]);
+    expect(booking).toContainEqual(["booking_validation_error", { app: "inkbook", step: "idea", field: "idea", artist_slug: "miguel" }]);
+    expect(booking.filter(([e]) => e === "booking_step_completed").map(([, p]) => p.step)).toEqual(["idea", "body", "date", "contact"]);
+    expect(booking).toContainEqual([
+      "booking_request_submitted",
+      { app: "inkbook", entry_point: "calendar_date", artist_slug: "miguel", is_flexible_date: false },
+    ]);
+    const closed = booking.filter(([e]) => e === "booking_drawer_closed");
+    expect(closed).toHaveLength(1);
+    expect(closed[0][1]).toMatchObject({ last_step: "contact", submitted: true });
+    expect(closed[0][1].time_open_ms).toEqual(expect.any(Number));
+    // Never what they typed.
+    expect(JSON.stringify(capture.mock.calls)).not.toMatch(/lion|Alex|example\.test/i);
+    delete (window as unknown as { posthog?: unknown }).posthog;
   });
 
   it("shows inline errors for missing contact details", () => {

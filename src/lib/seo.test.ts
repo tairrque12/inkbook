@@ -14,8 +14,11 @@ import {
   buildSitemapEntries,
   CANONICAL_ORIGIN,
   listPublicArtistSlugs,
+  pageMetadata,
   ROBOTS_DISALLOW,
 } from "./seo";
+
+const piece = { imageUrl: "https://cdn.example/one.jpg" };
 
 describe("seo helpers", () => {
   const originalUrl = process.env.SUPABASE_URL;
@@ -53,14 +56,8 @@ describe("seo helpers", () => {
     expect(new URL(String(robots.sitemap)).origin).toBe(
       "https://www.ink-book.com"
     );
-    expect(ROBOTS_DISALLOW).toEqual([
-      "/admin",
-      "/dashboard",
-      "/onboarding",
-      "/api",
-      "/welcome",
-      "/request",
-    ]);
+    // Private pages say noindex; blocking them here would hide that from crawlers.
+    expect(ROBOTS_DISALLOW).toEqual(["/api"]);
   });
 
   it("listPublicArtistSlugs falls back to mock artists when Supabase env is absent", async () => {
@@ -69,7 +66,7 @@ describe("seo helpers", () => {
     expect(createClientMock).not.toHaveBeenCalled();
   });
 
-  it("listPublicArtistSlugs merges DB slugs with mocks, dedupes, and drops invalid slugs", async () => {
+  it("listPublicArtistSlugs keeps artists with work, dedupes, and drops empty pages and invalid slugs", async () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
 
@@ -77,12 +74,14 @@ describe("seo helpers", () => {
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockResolvedValue({
           data: [
-            { slug: "ada-ink" },
-            { slug: "miguel" },
-            { slug: "" },
-            { slug: "  " },
-            { slug: "bad/slug" },
-            { slug: null },
+            { slug: "ada-ink", portfolio: [piece] },
+            { slug: "miguel", portfolio: [piece] },
+            { slug: "no-work-yet", portfolio: [] },
+            { slug: "never-uploaded", portfolio: null },
+            { slug: "", portfolio: [piece] },
+            { slug: "  ", portfolio: [piece] },
+            { slug: "bad/slug", portfolio: [piece] },
+            { slug: null, portfolio: [piece] },
           ],
           error: null,
         }),
@@ -110,7 +109,9 @@ describe("seo helpers", () => {
     expect(urls).toContain(`${CANONICAL_ORIGIN}/`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/artists`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/tattoo-booking-software`);
-    expect(urls).toContain(`${CANONICAL_ORIGIN}/signup`);
+    expect(urls).toContain(`${CANONICAL_ORIGIN}/pricing`);
+    expect(urls).toContain(`${CANONICAL_ORIGIN}/compare`);
+    expect(urls).not.toContain(`${CANONICAL_ORIGIN}/signup`);
     expect(urls).not.toContain(`${CANONICAL_ORIGIN}/login`);
     expect(urls).toContain(`${CANONICAL_ORIGIN}/miguel`);
     expect(
@@ -124,5 +125,14 @@ describe("seo helpers", () => {
     ).toBe(true);
     expect(CANONICAL_ORIGIN).toBe("https://www.ink-book.com");
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("pageMetadata fills in canonical, Open Graph and Twitter for a page", () => {
+    const meta = pageMetadata({ title: "T", description: "D", path: "/pricing" });
+    const url = `${CANONICAL_ORIGIN}/pricing`;
+    expect(meta.alternates?.canonical).toBe(url);
+    expect(meta.openGraph).toMatchObject({ title: "T", description: "D", url, type: "website", images: [{ url: "/og.png" }] });
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image", title: "T", description: "D", images: ["/og.png"] });
+    expect(pageMetadata({ title: "T", description: "D", path: "/" }).alternates?.canonical).toBe(CANONICAL_ORIGIN);
   });
 });

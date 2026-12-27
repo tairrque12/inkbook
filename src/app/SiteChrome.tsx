@@ -52,6 +52,12 @@ export function SiteFooter() {
           <Link href="/tattoo-booking-software" className={link}>
             For artists
           </Link>
+          <Link href="/pricing" className={link}>
+            Pricing
+          </Link>
+          <Link href="/compare" className={link}>
+            Compare
+          </Link>
           <Link href="/login" className={link}>
             Sign in
           </Link>

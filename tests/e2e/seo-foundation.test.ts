@@ -57,7 +57,7 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     await page.goto("/tattoo-booking-software");
     await expect(
       page.getByRole("heading", {
-        name: /Stop booking tattoos in Instagram DMs/i,
+        name: /Tattoo booking software for custom work/i,
       })
     ).toBeVisible();
 
@@ -65,7 +65,7 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
       page.getByRole("link", { name: /Claim your free ink-book\.com link/i }).first()
     ).toHaveAttribute("href", "/signup");
     await expect(
-      page.getByRole("link", { name: /See live example/i })
+      page.getByRole("link", { name: /Try Miguel’s live page/i })
     ).toHaveAttribute("href", "/miguel");
 
     const metrics = await page.evaluate(() => ({
@@ -85,7 +85,8 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
         "https://www.ink-book.com/",
         "https://www.ink-book.com/artists",
         "https://www.ink-book.com/tattoo-booking-software",
-        "https://www.ink-book.com/signup",
+        "https://www.ink-book.com/pricing",
+        "https://www.ink-book.com/compare",
         "https://www.ink-book.com/miguel",
       ])
     );
@@ -97,11 +98,16 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     expect(robots.status()).toBe(200);
     const robotsBody = await robots.text();
     expect(robotsBody).toMatch(/Allow:\s*\//i);
-    expect(robotsBody).toMatch(/Disallow:\s*\/admin/i);
-    expect(robotsBody).toMatch(/Disallow:\s*\/dashboard/i);
-    expect(robotsBody).toMatch(/Disallow:\s*\/onboarding/i);
     expect(robotsBody).toMatch(/Disallow:\s*\/api/i);
-    expect(robotsBody).toMatch(/Disallow:\s*\/welcome/i);
+    // Private pages must be readable to a crawler for it to see their noindex.
+    for (const path of ["/login", "/signup", "/onboarding/x/profile", "/dashboard/x", "/admin/x", "/welcome", "/request/x"]) {
+      const res = await page.request.get(path);
+      expect(res.headers()["x-robots-tag"], path).toMatch(/noindex/);
+    }
+    for (const path of ["/", "/artists", "/miguel"]) {
+      const res = await page.request.get(path);
+      expect(res.headers()["x-robots-tag"], path).toBeUndefined();
+    }
     const sitemapLine = robotsBody
       .split("\n")
       .find((line) => /^Sitemap:\s*/i.test(line));
@@ -129,6 +135,8 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     );
     await expectCanonical("/miguel", "https://www.ink-book.com/miguel");
     await expectCanonical("/signup", "https://www.ink-book.com/signup");
+    await expectCanonical("/pricing", "https://www.ink-book.com/pricing");
+    await expectCanonical("/compare", "https://www.ink-book.com/compare");
     await expectCanonical("/privacy", "https://www.ink-book.com/privacy");
     await expectCanonical("/login", "https://www.ink-book.com/login");
 
@@ -138,11 +146,17 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
       /noindex/i
     );
     await page.goto("/signup");
-    const signupRobots = page.locator('meta[name="robots"]');
-    if ((await signupRobots.count()) > 0) {
-      expect(await signupRobots.first().getAttribute("content")).not.toMatch(
-        /noindex/i
-      );
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/i);
+
+    for (const path of ["/", "/artists", "/tattoo-booking-software", "/pricing", "/compare", "/miguel"]) {
+      await page.goto(path);
+      for (const tag of ["og:title", "og:description", "og:image", "og:url", "og:type"]) {
+        await expect(page.locator(`meta[property="${tag}"]`), `${path} ${tag}`).toHaveAttribute("content", /.+/);
+      }
+      await expect(page.locator('meta[name="twitter:card"]'), path).toHaveAttribute("content", "summary_large_image");
+      const jsonLd = (await page.locator('script[type="application/ld+json"]').allTextContents()).join();
+      expect(jsonLd, path).toContain("SoftwareApplication");
+      expect(jsonLd, path).toContain("Organization");
     }
 
     await page.goto("/miguel");
@@ -166,7 +180,7 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     await page.goto("/tattoo-booking-software");
     await expect(
       page.getByRole("heading", {
-        name: /Stop booking tattoos in Instagram DMs/i,
+        name: /Tattoo booking software for custom work/i,
       })
     ).toBeVisible();
     await capture(page, "tattoo-booking-software-390.png");
@@ -175,7 +189,7 @@ test.describe("SEO Foundation — landing, sitemap, robots, viral footer", () =>
     await page.goto("/tattoo-booking-software");
     await expect(
       page.getByRole("heading", {
-        name: /Stop booking tattoos in Instagram DMs/i,
+        name: /Tattoo booking software for custom work/i,
       })
     ).toBeVisible();
     await capture(page, "tattoo-booking-software-1440.png");

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type PointerEvent } from "react";
 
 /** The same piece twice: the stencil on paper, and the healed tattoo. Drag the needle line across. */
 export function StencilReveal({
@@ -26,6 +26,13 @@ export function StencilReveal({
   const [wipe, setWipe] = useState<number | null>(null);
   const layer = `absolute inset-0 h-full w-full select-none ${fit === "cover" ? "object-cover" : "object-contain"}`;
   const at = { objectPosition: position };
+
+  // iPhones only move a slider when you grab its thumb, and this one's is invisible.
+  // Follow the finger from wherever it lands instead.
+  function follow(e: PointerEvent<HTMLInputElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (box.width > 0) setWipe(Math.min(100, Math.max(0, ((e.clientX - box.left) / box.width) * 100)));
+  }
 
   return (
     <div
@@ -52,8 +59,13 @@ export function StencilReveal({
         type="range"
         min={0}
         max={100}
-        value={wipe ?? 50}
+        value={Math.round(wipe ?? 50)}
         onChange={(e) => setWipe(Number(e.target.value))}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          follow(e);
+        }}
+        onPointerMove={(e) => e.buttons > 0 && follow(e)}
         aria-label="Slide between the stencil and the finished tattoo"
         className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
         style={{ touchAction: "pan-y" }}

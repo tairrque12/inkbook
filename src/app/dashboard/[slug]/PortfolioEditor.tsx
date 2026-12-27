@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { captureArtistMilestone } from "@/lib/posthog";
 
 import type { PortfolioItem } from "@/lib/mock-artists";
 
@@ -60,7 +61,8 @@ export function PortfolioEditor({
     if (uploaded.length > 0) {
       const updated = [...items, ...uploaded];
       setItems(updated);
-      await savePortfolio(updated);
+      const saved = await savePortfolio(updated);
+      if (saved && items.length === 0) captureArtistMilestone("artist_first_piece_uploaded", slug);
     }
 
     setUploading(false);
@@ -83,8 +85,10 @@ export function PortfolioEditor({
       });
       if (!res.ok) throw new Error();
       onChange?.(portfolio);
+      return true;
     } catch {
       setError("Your last change didn't save. Please try again.");
+      return false;
     }
   }
 

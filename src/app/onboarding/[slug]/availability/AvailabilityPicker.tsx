@@ -8,7 +8,7 @@ import {
   getPendingSignupPassword,
   clearPendingSignupPassword,
 } from "@/lib/onboarding-store";
-import { identifyPostHogUser } from "@/lib/posthog";
+import { captureArtistMilestone, captureOnboardingStep, identifyPostHogUser } from "@/lib/posthog";
 
 const MONTH_NAMES = [
   "January","February","March","April","May","June",
@@ -172,11 +172,15 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
       profilePatch.styles = profileData.styles;
       profilePatch.plan = profileData.plan;
     }
-    await fetch(`/api/artists/${artistSlug}`, {
+    const profileRes = await fetch(`/api/artists/${artistSlug}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(profilePatch),
     });
+
+    captureOnboardingStep("completed", 6, { skipped: selected.size === 0 });
+    captureArtistMilestone("artist_onboarding_completed", artistSlug);
+    if (profileRes.ok && selected.size > 0) captureArtistMilestone("artist_availability_set", artistSlug);
 
     // 4. Save pricing if present
     if (pricingData?.tiers?.length) {
@@ -214,11 +218,12 @@ export function AvailabilityPicker({ slug }: { slug: string }) {
           id: `p${Date.now()}-${idx}`,
           imageUrl,
         }));
-        await fetch(`/api/artists/${artistSlug}`, {
+        const portfolioRes = await fetch(`/api/artists/${artistSlug}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ portfolio }),
         });
+        if (portfolioRes.ok) captureArtistMilestone("artist_first_piece_uploaded", artistSlug);
       }
     }
 

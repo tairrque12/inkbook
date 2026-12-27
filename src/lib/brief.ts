@@ -121,3 +121,45 @@ export function recommendTier(
   if (sizeInches <= 7) return find(/half\s*day/i);
   return find(/full\s*day/i);
 }
+
+/** Other words people use for a zone, and which side of the body each means. */
+const PLACE_WORDS: Record<string, { front?: string; back?: string }> = {
+  neck: { front: "throat", back: "nape" },
+  chest: { front: "pec sternum collarbone" },
+  stomach: { front: "belly abdomen" },
+  ribs: { front: "side" },
+  shoulder: { front: "", back: "blade" },
+  "upper-arm": { front: "bicep", back: "tricep" },
+  forearm: { front: "wrist inner", back: "wrist outer elbow" },
+  hand: { front: "palm", back: "fingers knuckles" },
+  "upper-back": { back: "spine shoulder blade" },
+  "lower-back": { back: "spine" },
+  hip: { front: "waist", back: "glute butt" },
+  thigh: { front: "quad leg", back: "hamstring leg" },
+  "lower-leg": { front: "shin ankle leg", back: "calf ankle leg" },
+  foot: { front: "toes ankle", back: "heel ankle" },
+};
+
+const PLACES = Object.entries(PLACE_WORDS).flatMap(([key, words]) =>
+  (ZONES[key].paired ? ["left", "right"] : [null]).flatMap((side) =>
+    (["front", "back"] as const)
+      .filter((view) => words[view] !== undefined)
+      .map((view) => {
+        const zone = side ? `${side}-${key}` : key;
+        const label = zoneLabel(zone, view);
+        return { zone, view, label, words: `${label} ${words[view]}`.toLowerCase().split(/[\s,]+/) };
+      })
+  )
+);
+
+/** Body-map zones matching what was typed; every typed word has to start one of the zone's words. */
+export function searchPlaces(query: string): { zone: string; view: "front" | "back"; label: string }[] {
+  const typed = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (typed.length === 0) return [];
+  // "upper back" also matches "upper arm, back", so the exact phrase goes first.
+  const phrase = typed.join(" ");
+  const rank = (label: string) => (label.toLowerCase().includes(phrase) ? 0 : 1);
+  return PLACES.filter((place) => typed.every((t) => place.words.some((w) => w.startsWith(t)))).sort(
+    (a, b) => rank(a.label) - rank(b.label)
+  );
+}

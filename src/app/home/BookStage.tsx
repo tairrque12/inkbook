@@ -244,7 +244,7 @@ export function BookStage({ hero, chapters }: { hero: ReactNode; chapters: React
             <div className="landscape:w-[45%]">
               <h2 className="font-display stage-heading leading-[0.86]">Put your name on it.</h2>
               <p className="mt-3 max-w-[36ch] text-lg font-medium leading-snug lg:mt-5 lg:text-xl">
-                One link for your bio, with your work, your prices and your open days. Free to start.
+                One link for your bio, with your work, your prices and your open days. $0 a month.
               </p>
               <form onSubmit={claim} className="mt-4 flex max-w-[480px] lg:mt-7">
                 <label htmlFor="claim-name" className="sr-only">

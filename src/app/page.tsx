@@ -1,19 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { buildHomepageJsonLd, serializeJsonLd } from "@/lib/structured-data";
-import { CANONICAL_ORIGIN } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { BookStage } from "./home/BookStage";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 
-export const metadata: Metadata = {
-  title: "inkbook: book a tattoo artist without the DMs",
+export const metadata = pageMetadata({
+  title: "Tattoo Booking Software for Artists, Out of the DMs | InkBook",
   description:
-    "Show a tattoo artist what you want and where it goes. They send back a price and a date. Artists get a free booking page.",
-  alternates: {
-    // Next.js metadata normalizes the root canonical without a trailing slash.
-    canonical: CANONICAL_ORIGIN,
-  },
-};
+    "InkBook is a free booking platform for tattoo artists. Clients send the idea, the spot, the size and the day in one request, and you approve every booking.",
+  path: "/",
+});
 
 const CHAPTERS = [
   {
@@ -54,11 +50,11 @@ export default function LandingPage() {
         <BookStage
           hero={
             <>
-              <h1 aria-label="Inkbook" className="stage-title font-display text-sun">Ink<br className="sm:hidden" />book</h1>
+              <p aria-hidden className="stage-title font-display text-sun">Ink<br className="sm:hidden" />book</p>
               <div className="absolute inset-x-0 bottom-4 mx-auto flex max-w-[1320px] flex-col gap-3 px-4 sm:bottom-8 sm:px-8 sm:flex-row sm:items-end sm:justify-between">
-                <p className="max-w-[17ch] text-[26px] sm:max-w-[12ch] font-extrabold leading-[1.05] tracking-[-0.02em] sm:text-[30px] lg:text-[42px]">
-                  Tattoo booking, out of the DMs.
-                </p>
+                <h1 className="max-w-[24ch] text-[25px] sm:max-w-[14ch] font-extrabold leading-[1.05] tracking-[-0.02em] sm:text-[28px] lg:text-[38px]">
+                  Tattoo booking software, out of the DMs.
+                </h1>
                 <div data-ctas className="flex flex-col gap-2 sm:flex-row">
                   <Link href="/signup" className="btn order-2 min-h-[52px] whitespace-nowrap bg-sheet px-6 hover:bg-ink hover:text-white sm:order-1 sm:min-h-[64px]">
                     I&apos;m an artist, claim my page
@@ -89,11 +85,29 @@ export default function LandingPage() {
           </ul>
         </section>
 
+        <section id="pricing" className="bg-sheet">
+          <div className="mx-auto grid max-w-[1320px] gap-8 px-4 py-16 sm:px-8 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-24 lg:py-28">
+            <p aria-hidden className="font-display text-[clamp(12rem,30vw,27rem)] leading-[1.02]">$0</p>
+            <div>
+              <h2 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.02em] lg:text-[46px]">
+                $0 for artists. $0 for clients.
+              </h2>
+              <p className="mt-4 max-w-[46ch] text-lg font-medium leading-snug lg:text-xl">
+                Your page, requests, calendar and price ranges cost nothing, and there’s no paid plan to buy today. After you
+                approve a request, you send your own deposit link from Stripe, Square or Cash App.
+              </p>
+              <Link href="/pricing" className="btn mt-6 bg-ink px-7 text-white hover:bg-sun hover:text-ink">
+                See what’s included
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <section className="grid lg:grid-cols-2">
           {(
             [
               ["/artists", "Getting tattooed?", "Find an artist and send your idea.", "bg-paper"],
-              ["/signup", "Doing the tattooing?", "Set up your page. It’s free to start.", "bg-sun"],
+              ["/signup", "Doing the tattooing?", "Claim your page for $0.", "bg-sun"],
             ] as const
           ).map(([href, title, text, bg]) => (
             <Link

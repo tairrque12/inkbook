@@ -23,6 +23,8 @@ const RESERVED_SLUGS = new Set([
   "privacy",
   // Real routes: a page under one of these names could never be reached.
   "artists",
+  "compare",
+  "pricing",
   "dashboard",
   "onboarding",
   "portfolio",

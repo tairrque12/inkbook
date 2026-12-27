@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           Privacy
         </h1>
         <p className="text-graphite text-sm mb-10">
-          Last updated: December 23, 2026
+          Last updated: December 27, 2026
         </p>
 
         <div className="space-y-8 text-[15px] leading-relaxed text-ink/90">
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
               Product analytics
             </h2>
             <p>
-              On public pages we use PostHog for product analytics, heatmaps, and
+              On public pages and artist setup we use PostHog for product analytics, heatmaps, and
               session replays so we can understand how people use inkbook and
               improve booking flows. Analytics runs only when configured in the
               production environment.
@@ -44,9 +44,11 @@ export default function PrivacyPage() {
               What we exclude
             </h2>
             <p>
-              PostHog does not load or capture on private admin, dashboard,
-              onboarding, welcome, or request pages. Session replay stays off on login
-              and signup pages (password forms). If you navigate from a public
+              PostHog does not load or capture on private admin, welcome, or
+              request pages. On the artist dashboard it counts actions, such as
+              saving open dates, but never records the screen or the text
+              clicked, because clients&apos; details are shown there. Session
+              replay also stays off on login and signup pages (password forms). If you navigate from a public
               page into an excluded area, capturing and session recording stop.
             </p>
           </section>
@@ -56,8 +58,9 @@ export default function PrivacyPage() {
               Session replays &amp; inputs
             </h2>
             <p>
-              When session recording is enabled on public pages, form inputs are
-              masked so typed values are not stored in clear text in replays.
+              When session recording is enabled, form inputs, and the places on
+              the page that repeat them, are masked so typed values are not
+              stored in clear text in replays.
               Login and signup never enable session replay.
             </p>
           </section>
