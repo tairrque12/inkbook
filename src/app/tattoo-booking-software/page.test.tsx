@@ -14,7 +14,7 @@ describe("/tattoo-booking-software page", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Stop booking tattoos in Instagram DMs/i,
+        name: /Tattoo booking software for custom work/i,
       })
     ).toBeVisible();
 
@@ -25,8 +25,9 @@ describe("/tattoo-booking-software page", () => {
     expect(claimLinks[0]).toHaveAttribute("href", "/signup");
 
     expect(
-      screen.getByRole("link", { name: /See live example/i })
+      screen.getByRole("link", { name: /Try Miguel’s live page/i })
     ).toHaveAttribute("href", "/miguel");
+    expect(screen.getByRole("link", { name: /Open Miguel’s live booking page/i })).toHaveAttribute("href", "/miguel");
 
     expect(screen.getByText("The idea")).toBeVisible();
     expect(screen.getByText("Where, how big, when")).toBeVisible();

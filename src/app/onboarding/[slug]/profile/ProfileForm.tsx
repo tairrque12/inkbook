@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { captureOnboardingStep } from "@/lib/posthog";
 
 const STYLE_OPTIONS = [
   "Realism", "Portrait", "Black & Grey", "Traditional", "Neo-Traditional",
@@ -36,6 +37,7 @@ export function ProfileForm({ slug, plan }: { slug: string; plan: string }) {
       JSON.stringify({ location, bio, instagram, styles, plan })
     );
 
+    captureOnboardingStep("completed", 3);
     router.push(`/onboarding/${slug}/portfolio?plan=${plan}`);
   }
 

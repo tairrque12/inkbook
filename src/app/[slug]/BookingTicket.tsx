@@ -39,7 +39,7 @@ export function BookingTicket({ artistName, facts }: { artistName: string; facts
     <div data-testid="booking-ticket" className="ticket bg-ink text-white">
       <div className="px-5 pb-4 pt-5">
         <p className="font-display text-[44px] leading-[0.92] text-sun">{artistName}</p>
-        <p className={`mt-2 line-clamp-3 break-words text-base leading-snug ${facts.idea ? "" : "text-white/60"}`}>
+        <p className={`ph-mask mt-2 line-clamp-3 break-words text-base leading-snug ${facts.idea ? "" : "text-white/60"}`}>
           {facts.idea || "Your idea goes here"}
         </p>
       </div>

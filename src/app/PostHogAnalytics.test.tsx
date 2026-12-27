@@ -207,7 +207,7 @@ describe("PostHogAnalytics", () => {
       expect(mock.init).toHaveBeenCalled();
     });
 
-    usePathname.mockReturnValue("/dashboard/studio");
+    usePathname.mockReturnValue("/admin/studio");
     rerender(<PostHogAnalytics />);
 
     await waitFor(() => {
@@ -400,7 +400,7 @@ describe("PostHogAnalytics", () => {
 
   it("does not emit page_load_ms on excluded routes", async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_unit_key";
-    usePathname.mockReturnValue("/dashboard/studio");
+    usePathname.mockReturnValue("/admin/studio");
 
     const emitPageLoadMetric = vi.fn();
     vi.doMock("@/lib/posthog-metrics", async () => {

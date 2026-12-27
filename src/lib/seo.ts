@@ -1,8 +1,14 @@
-import type { MetadataRoute } from "next";
-import { createClient } from "@supabase/supabase-js";
-import { ARTISTS } from "./mock-artists";
+import type { Metadata, MetadataRoute } from "next";
+import { listDirectoryArtists } from "./directory";
 
 export const CANONICAL_ORIGIN = "https://www.ink-book.com";
+
+export const SHARE_IMAGE = {
+  url: "/og.png",
+  width: 1200,
+  height: 630,
+  alt: "InkBook: tattoo booking, out of the DMs",
+};
 
 export const STATIC_SITEMAP_ROUTES = [
   { path: "/", changeFrequency: "weekly" as const, priority: 1 },
@@ -12,17 +18,15 @@ export const STATIC_SITEMAP_ROUTES = [
     changeFrequency: "weekly" as const,
     priority: 0.95,
   },
-  { path: "/signup", changeFrequency: "monthly" as const, priority: 0.8 },
+  { path: "/pricing", changeFrequency: "monthly" as const, priority: 0.8 },
+  { path: "/compare", changeFrequency: "monthly" as const, priority: 0.8 },
 ] as const;
 
-export const ROBOTS_DISALLOW = [
-  "/admin",
-  "/dashboard",
-  "/onboarding",
-  "/api",
-  "/welcome",
-  "/request",
-] as const;
+/**
+ * Private pages are not listed here: they send `noindex` (next.config.mjs), and a
+ * crawler that isn't allowed to open a page never sees that.
+ */
+export const ROBOTS_DISALLOW = ["/api"] as const;
 
 function isValidSlug(slug: unknown): slug is string {
   if (typeof slug !== "string") return false;
@@ -36,41 +40,25 @@ function isValidSlug(slug: unknown): slug is string {
 }
 
 /**
- * Live public artist slugs for the sitemap.
- * Matches /artists and /[slug] offline behavior: Supabase when configured,
- * otherwise mock artists — never throws during build/CI.
+ * Artist pages worth a search result: set up, with at least one piece.
+ * Never throws, so a build without a database still gets the built-in artists.
  */
 export async function listPublicArtistSlugs(): Promise<string[]> {
-  const slugs = new Set<string>();
+  const slugs = (await listDirectoryArtists()).map((a) => a.slug).filter(isValidSlug).map((slug) => slug.trim());
+  return [...new Set(slugs)].sort();
+}
 
-  try {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (url && key) {
-      const db = createClient(url, key, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-      const { data } = await db
-        .from("artists")
-        .select("slug")
-        .eq("onboarding_complete", true);
-      for (const row of data ?? []) {
-        if (isValidSlug(row?.slug)) {
-          slugs.add(row.slug.trim());
-        }
-      }
-    }
-  } catch {
-    // Offline / CI / misconfigured env — fall through to mocks
-  }
-
-  for (const artist of ARTISTS) {
-    if (isValidSlug(artist.slug)) {
-      slugs.add(artist.slug.trim());
-    }
-  }
-
-  return [...slugs].sort();
+/** Title, description, canonical and share cards for a public page. */
+export function pageMetadata({ title, description, path }: { title: string; description: string; path: string }): Metadata {
+  // Next.js writes the root canonical without a trailing slash.
+  const url = path === "/" ? CANONICAL_ORIGIN : `${CANONICAL_ORIGIN}${path}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: "website", siteName: "InkBook", images: [SHARE_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE.url] },
+  };
 }
 
 export function buildRobots(): MetadataRoute.Robots {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { captureOnboardingStep } from "@/lib/posthog";
 
 interface PricingTier {
   label: string;
@@ -47,11 +48,13 @@ export function PricingForm({ slug, plan }: { slug: string; plan: string }) {
     } else {
       sessionStorage.removeItem("inkbook_pricing");
     }
+    captureOnboardingStep("completed", 5, { skipped: filled.length === 0 });
     router.push(`/onboarding/${slug}/availability?plan=${plan}`);
   }
 
   function handleSkip() {
     sessionStorage.removeItem("inkbook_pricing");
+    captureOnboardingStep("completed", 5, { skipped: true });
     router.push(`/onboarding/${slug}/availability?plan=${plan}`);
   }
 

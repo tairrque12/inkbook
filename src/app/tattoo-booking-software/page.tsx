@@ -1,36 +1,33 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowIcon } from "../icons";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
-import { CANONICAL_ORIGIN } from "@/lib/seo";
+import { PagePreview } from "../PagePreview";
+import { getArtist } from "@/lib/mock-artists";
+import { pageMetadata } from "@/lib/seo";
 import {
   buildTattooBookingSoftwareJsonLd,
   serializeJsonLd,
   TATTOO_BOOKING_SOFTWARE_FAQS,
 } from "@/lib/structured-data";
 
-export const metadata: Metadata = {
-  title: "Free Tattoo Booking Software — Stop Booking in Instagram DMs | InkBook",
+export const metadata = pageMetadata({
+  title: "Tattoo Booking Software for Custom Work, Free | InkBook",
   description:
-    "Free tattoo booking software for artists. Replace Instagram DMs with a booking page: transparent pricing, live open dates, and client briefs — no app required.",
-  alternates: {
-    canonical: `${CANONICAL_ORIGIN}/tattoo-booking-software`,
-  },
-  openGraph: {
-    title: "Free Tattoo Booking Software — InkBook",
-    description:
-      "Stop booking tattoos in Instagram DMs. Claim a free ink-book.com link with live calendar, pricing, and portfolio.",
-    url: `${CANONICAL_ORIGIN}/tattoo-booking-software`,
-    type: "website",
-    siteName: "InkBook",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Free Tattoo Booking Software — InkBook",
-    description:
-      "Stop booking tattoos in Instagram DMs. Claim a free ink-book.com link with live calendar, pricing, and portfolio.",
-  },
-};
+    "Free tattoo booking software built for custom requests: portfolio pieces, a body map, sizing, live open days and price ranges. You approve every booking. No client accounts.",
+  path: "/tattoo-booking-software",
+});
+
+const miguel = getArtist("miguel");
+const MIGUEL_PHOTOS = (miguel?.portfolio ?? []).slice(0, 3).map((piece) => piece.imageUrl);
+
+const CUSTOM = [
+  ["Your work comes first", "Clients start from a piece in your portfolio and tell you what to change."],
+  ["The exact spot", "They tap a body map, front or back, instead of typing “upper arm-ish”."],
+  ["The real size", "They set inches against a phone, so “medium” means something."],
+  ["Months of open days", "They see only the days you marked open, and can say they’re flexible."],
+  ["Your price ranges", "Clients see what a session costs before they ask. You set the final price."],
+  ["You say yes first", "Nothing is booked until you approve it and send your offer."],
+] as const;
 
 const BOOKING_STEPS = [
   {
@@ -72,9 +69,9 @@ const COMPARISON_ROWS = [
     inkbook: "Zero client login — book from your public page",
   },
   {
-    label: "Cost to start",
+    label: "Cost",
     elsewhere: "Paid link tools or unpaid DM time",
-    inkbook: "Free hosted ink-book.com page",
+    inkbook: "$0 a month for artists, $0 for clients",
   },
 ] as const;
 
@@ -91,32 +88,45 @@ export default function TattooBookingSoftwarePage() {
       <main>
 
       {/* Hero */}
-      <section className="px-4 sm:px-8 pt-14 md:pt-20 pb-16 md:pb-20 ">
-        <div className="mx-auto max-w-[1256px]">
-          <h1 className="mb-6 font-display text-[clamp(4.6rem,13vw,12rem)] font-semibold leading-[0.9] text-ink">
-            Stop booking tattoos in{" "}
-            Instagram DMs.
+      <section className="mx-auto grid max-w-[1320px] gap-10 px-4 pb-16 pt-9 sm:px-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-16 lg:pb-24 lg:pt-14">
+        <div>
+          <h1 className="font-display text-[clamp(4.2rem,10.5vw,10rem)] leading-[0.86] text-ink">
+            Tattoo booking software for custom work.
           </h1>
-          <p className="text-lg text-graphite mb-8 max-w-[52ch] leading-relaxed">
-            InkBook gives tattoo artists a booking page on
-            ink-book.com — transparent pricing, live open dates, and client
-            briefs in one place.
+          <p className="mt-6 max-w-[46ch] text-lg font-medium leading-snug lg:text-xl">
+            Not salon time slots. Clients send you the piece, the spot, the size and the day in one request. You approve
+            it before anything is booked, and they never make an account.
           </p>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Link
-              href="/signup"
-              className="btn btn-primary px-7"
-            >
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <Link href="/signup" className="btn btn-primary min-h-[60px] px-7 text-lg">
               Claim your free ink-book.com link
-              <ArrowIcon className="w-3.5 h-3.5" />
             </Link>
-            <Link
-              href="/miguel"
-              className="btn btn-line px-7"
-            >
-              See live example
+            <Link href="/miguel" className="btn btn-line min-h-[60px] px-7 text-lg">
+              Try Miguel’s live page
             </Link>
           </div>
+        </div>
+        <Link href="/miguel" aria-label="Open Miguel’s live booking page" className="block max-w-[400px] transition-transform duration-300 hover:-translate-y-1">
+          <PagePreview slug="miguel" name="Miguel" line="Austin, TX · Realism" photos={MIGUEL_PHOTOS} />
+          <span className="mt-2 block text-[15px] font-semibold underline underline-offset-4">This one’s real. Tap to try it.</span>
+        </Link>
+      </section>
+
+      {/* What makes it a tattoo tool */}
+      <section className="bg-ink text-white">
+        <div className="mx-auto max-w-[1320px] px-4 py-16 sm:px-8 lg:py-28">
+          <h2 className="max-w-[14ch] font-display text-[clamp(3.4rem,8vw,7rem)] leading-[0.88] text-sun">Built around the tattoo, not a time slot</h2>
+          <ul className="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {CUSTOM.map(([title, text]) => (
+              <li key={title} className="border-t-2 border-white/30 pt-4">
+                <h3 className="text-xl font-bold">{title}</h3>
+                <p className="mt-1.5 text-lg leading-snug text-white/85">{text}</p>
+              </li>
+            ))}
+          </ul>
+          <Link href="/signup" className="btn mt-12 min-h-[60px] bg-sun px-7 text-lg text-ink hover:bg-white">
+            Claim your free ink-book.com link
+          </Link>
         </div>
       </section>
 
@@ -158,14 +168,14 @@ export default function TattooBookingSoftwarePage() {
           </p>
 
           <div className="overflow-x-auto border border-ink/10 rounded-md">
-            <table className="w-full min-w-[560px] text-left text-[15px]">
+            <table className="w-full table-fixed text-left text-[14px] sm:text-[15px]">
               <thead className="bg-sheet">
                 <tr className="border-b border-ink/10">
-                  <th className="px-4 py-3 font-medium text-graphite">Workflow</th>
-                  <th className="px-4 py-3 font-medium text-graphite">
+                  <th className="px-2.5 py-3 font-medium sm:px-4 text-graphite">Workflow</th>
+                  <th className="px-2.5 py-3 font-medium sm:px-4 text-graphite">
                     DMs / Linktree
                   </th>
-                  <th className="px-4 py-3 font-medium text-stencil">
+                  <th className="px-2.5 py-3 font-medium sm:px-4 text-stencil">
                     InkBook
                   </th>
                 </tr>
@@ -178,14 +188,14 @@ export default function TattooBookingSoftwarePage() {
                   >
                     <th
                       scope="row"
-                      className="px-4 py-4 font-medium text-ink align-top"
+                      className="px-2.5 py-4 sm:px-4 font-medium text-ink align-top"
                     >
                       {row.label}
                     </th>
-                    <td className="px-4 py-4 text-graphite align-top">
+                    <td className="px-2.5 py-4 sm:px-4 text-graphite align-top">
                       {row.elsewhere}
                     </td>
-                    <td className="px-4 py-4 text-ink align-top">
+                    <td className="px-2.5 py-4 sm:px-4 text-ink align-top">
                       {row.inkbook}
                     </td>
                   </tr>

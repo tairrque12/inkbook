@@ -15,11 +15,13 @@ describe("sitemap.ts", () => {
         "https://www.ink-book.com/",
         "https://www.ink-book.com/artists",
         "https://www.ink-book.com/tattoo-booking-software",
-        "https://www.ink-book.com/signup",
+        "https://www.ink-book.com/pricing",
+        "https://www.ink-book.com/compare",
         "https://www.ink-book.com/miguel",
       ])
     );
     expect(urls).not.toContain("https://www.ink-book.com/login");
+    expect(urls).not.toContain("https://www.ink-book.com/signup");
     expect(
       urls.every((u) => {
         try {

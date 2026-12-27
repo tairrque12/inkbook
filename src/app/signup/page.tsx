@@ -5,8 +5,9 @@ import { Wordmark } from "@/app/SiteChrome";
 import { CANONICAL_ORIGIN } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Create your account — inkbook",
-  description: "Set up your booking page in minutes.",
+  title: "Claim your booking page | InkBook",
+  description: "Set up your tattoo booking page on ink-book.com.",
+  robots: { index: false, follow: true },
   alternates: {
     canonical: `${CANONICAL_ORIGIN}/signup`,
   },
@@ -14,34 +15,23 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <main className="bg-paper min-h-screen flex flex-col">
-      {/* Nav */}
-      <nav className="flex h-16 items-center border-b border-line px-4 sm:px-8">
-        <Wordmark />
-      </nav>
-
-      {/* Form */}
-      <div className="flex-1 flex items-center justify-center px-6 py-16">
-        <div className="w-full max-w-md">
-          <p className="text-xs text-graphite mb-4">
-            Step 1 of 6
-          </p>
-          <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-2">
-            Create your account.
-          </h1>
-          <p className="text-graphite text-[15px] mb-8 leading-relaxed">
-            Your booking page will be live at ink-book.com/you — takes about 60 seconds.
-          </p>
-
-          <SignupForm />
-
-          <p className="text-graphite text-xs mt-6 text-center">
-            Already have an account?{" "}
-            <Link href="/login" className="text-ink hover:opacity-70 transition-opacity">
-              Sign in
-            </Link>
-          </p>
+    <main className="min-h-screen">
+      <nav className="border-b-2 border-ink">
+        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between px-4 sm:px-8">
+          <Wordmark />
+          <Link href="/login" className="btn btn-quiet -mr-3">
+            Sign in
+          </Link>
         </div>
+      </nav>
+      <div className="mx-auto max-w-[1320px] px-4 pb-20 pt-7 sm:px-8 lg:pt-14">
+        <SignupForm />
+        <p className="mt-10 text-[15px]">
+          What’s free and what isn’t:{" "}
+          <Link href="/pricing" className="font-semibold underline underline-offset-4">
+            see pricing
+          </Link>
+        </p>
       </div>
     </main>
   );

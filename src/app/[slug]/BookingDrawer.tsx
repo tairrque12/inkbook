@@ -16,10 +16,11 @@ import {
 } from "@/lib/piece-caption";
 import { buildRollingMonths } from "@/lib/live-availability";
 import { localDateKey } from "./UpcomingDates";
-import { captureBookingRequestSubmitted } from "@/lib/posthog";
+import { captureBookingEvent, type BookingEntryPoint, type BookingStepName } from "@/lib/posthog";
 import { BookingTicket, PieceArt } from "./BookingTicket";
 import { recommendTier, zoneLabel, zonePlacement, type TattooBrief } from "@/lib/brief";
 import { BodyMap, type BodySpot } from "../BodyMap";
+import { PlacementSearch } from "../PlacementSearch";
 import { SizeRuler } from "../SizeRuler";
 import { TryItOn } from "../TryItOn";
 
@@ -38,12 +39,20 @@ const PLACEMENTS = [
 
 export type BookingDrawerStep = 1 | 2 | 3 | 4;
 
-const STEPS: { n: BookingDrawerStep; label: string }[] = [
-  { n: 1, label: "Idea" },
-  { n: 2, label: "Body" },
-  { n: 3, label: "Date" },
-  { n: 4, label: "You" },
+const STEPS: { n: BookingDrawerStep; label: string; event: BookingStepName }[] = [
+  { n: 1, label: "Idea", event: "idea" },
+  { n: 2, label: "Body", event: "body" },
+  { n: 3, label: "Date", event: "date" },
+  { n: 4, label: "You", event: "contact" },
 ];
+const stepEvent = (step: BookingDrawerStep) => STEPS[step - 1].event;
+
+type ContactField = "name" | "email";
+
+function contactProblem(field: ContactField, value: string): string | undefined {
+  if (!value.trim()) return field === "name" ? "Please enter your name." : "Please enter your email.";
+  if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return "Please check your email address.";
+}
 
 export interface BookingDrawerProps {
   open: boolean;
@@ -59,6 +68,8 @@ export interface BookingDrawerProps {
   pieces?: PortfolioItem[];
   onPinPiece?: (piece: PortfolioItem | null) => void;
   initialStep?: BookingDrawerStep;
+  /** What they tapped to get here, for the funnel. */
+  entryPoint?: BookingEntryPoint;
   initialPlacement?: string | null;
   initialTier?: PricingTier | null;
   initialDate?: string | null;
@@ -117,6 +128,7 @@ export function BookingDrawer({
   pieces = [],
   onPinPiece,
   initialStep = 1,
+  entryPoint = "book_button",
   initialPlacement = null,
   initialTier = null,
   initialDate = null,
@@ -147,9 +159,12 @@ export function BookingDrawer({
   const [tryingOn, setTryingOn] = useState(false);
   const [roomPath, setRoomPath] = useState<string | null>(null);
   const [idea, setIdea] = useState("");
+  /** No idea of their own yet: the artist suggests one. */
+  const [openIdea, setOpenIdea] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [instagram, setInstagram] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -232,15 +247,34 @@ export function BookingDrawer({
     setFirstTattoo(false);
     setRoomPath(null);
     setIdea("");
+    setOpenIdea(false);
     setName("");
     setEmail("");
     setPhone("");
+    setInstagram("");
     setImages(initialImage ? [initialImage] : []);
     setImagePreviews((prev) => {
       prev.forEach((u) => URL.revokeObjectURL(u));
       return initialImage ? [URL.createObjectURL(initialImage)] : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open-edge sync only
+  }, [open]);
+
+  // Read when the drawer closes, without closing over an old render.
+  const latest = useRef({ step, submitState });
+  latest.current = { step, submitState };
+  useEffect(() => {
+    if (!open) return;
+    const openedAt = Date.now();
+    captureBookingEvent("booking_drawer_opened", { entry_point: entryPoint, artist_slug: artistSlug });
+    return () =>
+      captureBookingEvent("booking_drawer_closed", {
+        last_step: stepEvent(latest.current.step),
+        time_open_ms: Date.now() - openedAt,
+        submitted: latest.current.submitState === "success",
+        artist_slug: artistSlug,
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, [open]);
 
   useEffect(() => {
@@ -391,35 +425,67 @@ export function BookingDrawer({
     el?.focus({ preventScroll: true });
   }
 
+  // A piece, a photo or "not sure yet" is enough to start from; words are a bonus.
+  const hasIdea = Boolean(idea.trim() || openIdea || pinnedReference || images.length > 0);
+  /** Always something the artist can read, however little was typed. */
+  function ideaToSend(): string {
+    const open = `Not sure yet, open to ${artistName}'s input.`;
+    if (idea.trim()) return openIdea ? `${idea.trim()}\n\n${open}` : idea.trim();
+    if (openIdea) return open;
+    return pinnedReference ? `Something like ${pinnedTitle ? `"${pinnedTitle}"` : "the piece I picked"}.` : "See my photos.";
+  }
+
+  function reportProblem(field: string) {
+    captureBookingEvent("booking_validation_error", { step: stepEvent(step), field, artist_slug: artistSlug });
+  }
+
+  function completeStep(next: BookingDrawerStep) {
+    captureBookingEvent("booking_step_completed", { step: stepEvent(step), artist_slug: artistSlug });
+    goTo(next);
+  }
+
   function goNext() {
     if (step === 1) {
-      if (!idea.trim()) {
-        setFieldErrors({ idea: `Tell ${artistName} a little about it first.` });
+      if (!hasIdea) {
+        setFieldErrors({ idea: "Write a line, pick a piece, or tap “Not sure yet”." });
+        reportProblem("idea");
         return reveal("drawer-idea");
       }
-      goTo(2);
+      completeStep(2);
     } else if (step === 2) {
       if (!placement) {
         setProblem("Tap where it goes");
+        reportProblem("placement");
         return reveal("drawer-body");
       }
       if (tiers.length > 0 && !selectedTier) {
         setProblem("Set a size or pick a session");
+        reportProblem("size");
         return reveal("drawer-size");
       }
-      goTo(3);
+      completeStep(3);
     } else if (step === 3) {
-      if (!anyDate && !pickedDate) return setProblem("Pick a day, or say you're flexible");
-      goTo(4);
+      if (!anyDate && !pickedDate) {
+        reportProblem("date");
+        return setProblem("Pick a day, or say you're flexible");
+      }
+      completeStep(4);
     }
+  }
+
+  function checkContact(field: ContactField) {
+    const error = contactProblem(field, field === "name" ? name : email);
+    if (error && error !== fieldErrors[field]) reportProblem(field);
+    setFieldErrors((prev) => ({ ...prev, [field]: error }));
   }
 
   function validateContact(): boolean {
     const next: { name?: string; email?: string } = {};
-    if (!name.trim()) next.name = "Please enter your name.";
-    if (!email.trim()) next.email = "Please enter your email.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      next.email = "Please check your email address.";
+    for (const field of ["name", "email"] as const) {
+      const error = contactProblem(field, field === "name" ? name : email);
+      if (!error) continue;
+      next[field] = error;
+      if (error !== fieldErrors[field]) reportProblem(field);
     }
     setFieldErrors(next);
     if (next.name) reveal("drawer-name");
@@ -430,7 +496,7 @@ export function BookingDrawer({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting || uploading) return;
-    if (!idea.trim()) return goTo(1);
+    if (!hasIdea) return goTo(1);
     if (!validateContact()) return;
     setSubmitting(true);
     setUploading(true);
@@ -449,14 +515,14 @@ export function BookingDrawer({
           name,
           email,
           phone: phone || undefined,
-          idea,
+          idea: ideaToSend(),
           placement: placement || undefined,
           sessionTier,
           budget: sessionTier,
           preferredDate: anyDate ? null : pickedDate,
           flexibleDates: anyDate,
           artistSlug,
-          message: "",
+          message: instagram.trim() ? `Instagram: @${instagram.trim().replace(/^@+/, "")}` : "",
           pinnedReference: pinnedReference
             ? {
                 title: pieceDisplayTitle(pinnedReference) || pinnedReference.id,
@@ -480,7 +546,12 @@ export function BookingDrawer({
       const result = (await res.json().catch(() => null)) as { roomPath?: string } | null;
       setRoomPath(result?.roomPath ?? null);
       // Zero-PII conversion event — artist slug only (no client email/name/phone/notes).
-      captureBookingRequestSubmitted({ slug: artistSlug });
+      captureBookingEvent("booking_step_completed", { step: "contact", artist_slug: artistSlug });
+      captureBookingEvent("booking_request_submitted", {
+        entry_point: entryPoint,
+        is_flexible_date: anyDate,
+        artist_slug: artistSlug,
+      });
       setSubmitState("success");
       imagePreviews.forEach((u) => URL.revokeObjectURL(u));
       setImages([]);
@@ -499,7 +570,7 @@ export function BookingDrawer({
   const sent = submitState === "success";
   const busy = submitting || uploading;
   const facts = {
-    idea: idea.trim(),
+    idea: hasIdea ? ideaToSend() : "",
     where: spot ? zoneLabel(spot.zone, spot.view) : placement,
     size: sizeInches ? `${sizeInches} in` : null,
     session: selectedTier?.label ?? null,
@@ -515,6 +586,21 @@ export function BookingDrawer({
         : step === 3
           ? "When?"
           : "Who's asking?";
+  // What they have chosen so far, so nothing they tapped looks lost.
+  const chosen = [
+    pinnedReference ? pinnedTitle || "Your piece" : null,
+    facts.where,
+    selectedTier?.label,
+    flexible ? "Flexible date" : facts.date,
+  ].filter(Boolean);
+  const summary = [
+    artistName,
+    pinnedTitle ?? (idea.trim() ? `“${idea.trim().slice(0, 60)}${idea.trim().length > 60 ? "…" : ""}”` : openIdea ? "Open to ideas" : "Your photos"),
+    facts.where,
+    facts.size,
+    facts.date === "Flexible" ? "Flexible date" : facts.date,
+    estimatePrice ? `about ${estimatePrice}` : null,
+  ].filter(Boolean);
   const ticket = <BookingTicket artistName={artistName} facts={facts} />;
 
   return (
@@ -570,6 +656,15 @@ export function BookingDrawer({
             </button>
           </div>
 
+          {!sent && step < 4 && chosen.length > 0 && (
+            <div className="mx-auto w-full max-w-[760px] shrink-0 px-4 pt-2 sm:px-8">
+              <p data-testid="booking-choices" className="bg-sun px-3 py-2 text-[15px] font-semibold leading-snug">
+                <span className="sr-only">You picked: </span>
+                {chosen.join(" · ")}
+              </p>
+            </div>
+          )}
+
           <div ref={scrollRef} data-testid="booking-scroll" className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-[760px] px-4 pb-10 pt-5 sm:px-8 sm:pt-8">
               <h2
@@ -584,7 +679,7 @@ export function BookingDrawer({
               {sent && (
                 <div data-testid="booking-confirmation" className="flex max-w-[520px] flex-col gap-6">
                   <p className="text-lg font-medium leading-snug">
-                    You&apos;ll get a price and a date at <strong className="break-words">{email.trim()}</strong>. Nothing to
+                    You&apos;ll get a price and a date at <strong className="ph-mask break-words">{email.trim()}</strong>. Nothing to
                     pay today.
                   </p>
                   {roomPath && (
@@ -650,12 +745,11 @@ export function BookingDrawer({
 
                   <div>
                     <label htmlFor="drawer-idea" className="mb-2.5 block text-lg font-bold">
-                      Your idea
+                      Your idea{pinnedReference && <span className="font-medium text-graphite"> if you want to add to it</span>}
                     </label>
                     <textarea
                       id="drawer-idea"
-                      required
-                      rows={4}
+                      rows={3}
                       value={idea}
                       aria-invalid={Boolean(fieldErrors.idea)}
                       aria-describedby={fieldErrors.idea ? "drawer-idea-error" : undefined}
@@ -675,6 +769,21 @@ export function BookingDrawer({
                         {fieldErrors.idea}
                       </p>
                     )}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={openIdea}
+                      onClick={() => {
+                        setOpenIdea(!openIdea);
+                        setFieldErrors({});
+                      }}
+                      className={`mt-3 flex min-h-[60px] w-full items-center justify-between gap-4 px-4 py-2.5 text-left font-bold ${openIdea ? "bg-sun" : "bg-sheet hover:bg-sun/40"}`}
+                    >
+                      Not sure yet, open to {artistName}&apos;s input
+                      <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center border-2 border-ink ${openIdea ? "bg-ink text-white" : ""}`}>
+                        {openIdea ? "✓" : ""}
+                      </span>
+                    </button>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(["black-grey", "color"] as const).map((p) => (
                         <button
@@ -756,19 +865,14 @@ export function BookingDrawer({
                 <div className="flex flex-col gap-8" data-testid="booking-step-2">
                   <div id="drawer-body" tabIndex={-1} className="outline-none">
                     <BodyMap value={spot} onChange={pickSpot} />
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {PLACEMENTS.map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          aria-pressed={placement === p}
-                          onClick={() => pickPlacement(p)}
-                          className={chipClass(placement === p)}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
+                    <PlacementSearch
+                      common={PLACEMENTS}
+                      placement={placement}
+                      spot={spot}
+                      onArea={pickPlacement}
+                      onSpot={pickSpot}
+                      chipClass={chipClass}
+                    />
                   </div>
 
                   <div id="drawer-size" tabIndex={-1} className="outline-none">
@@ -904,14 +1008,22 @@ export function BookingDrawer({
                   className="flex max-w-[520px] flex-col gap-5"
                   data-testid="booking-step-4"
                 >
+                  <p data-testid="booking-summary" className="ph-mask bg-sun px-4 py-3 text-lg font-semibold leading-snug">
+                    {summary.join(" · ")}
+                  </p>
+                  <p className="text-lg font-medium leading-snug">
+                    No account needed. Nothing to pay today — the artist reviews your request first.
+                  </p>
                   {(
                     [
                       ["name", "Your name", "text", "name", name, setName],
                       ["email", "Email", "email", "email", email, setEmail],
                       ["phone", "Phone (optional)", "tel", "tel", phone, setPhone],
+                      ["instagram", "Instagram (optional)", "text", "off", instagram, setInstagram],
                     ] as const
                   ).map(([key, label, type, autoComplete, value, set]) => {
-                    const error = key === "phone" ? undefined : fieldErrors[key];
+                    const needed = key === "name" || key === "email";
+                    const error = needed ? fieldErrors[key] : undefined;
                     return (
                       <div key={key}>
                         <label htmlFor={`drawer-${key}`} className="mb-2 block text-lg font-bold">
@@ -921,7 +1033,8 @@ export function BookingDrawer({
                           id={`drawer-${key}`}
                           type={type}
                           autoComplete={autoComplete}
-                          required={key !== "phone"}
+                          required={needed}
+                          onBlur={needed ? () => checkContact(key) : undefined}
                           value={value}
                           aria-invalid={Boolean(error)}
                           aria-describedby={error ? `drawer-${key}-error` : undefined}
@@ -944,7 +1057,6 @@ export function BookingDrawer({
                       {submitError}
                     </p>
                   )}
-                  <div className="lg:hidden">{ticket}</div>
                 </form>
               )}
             </div>

@@ -13,21 +13,24 @@ export const POSTHOG_APP_PROPERTY = { app: "inkbook" } as const;
  */
 export const POSTHOG_EXCLUDED_ROOTS = [
   "/admin",
-  "/dashboard",
-  "/onboarding",
   "/welcome",
   // Private client pages: the URL itself is the key.
   "/request",
 ] as const;
 
 /**
- * Auth conversion routes: allow explicit product events + identify, but never
- * session-record password/PII form keystrokes.
+ * Events allowed, Session Replay off: password forms, and the dashboard, which
+ * shows clients' names, emails and messages as ordinary page text.
  */
 export const POSTHOG_NO_SESSION_RECORDING_ROOTS = [
   "/login",
   "/signup",
+  "/dashboard",
 ] as const;
+
+/** Clicks here carry the clicked element's text, which can be a client's name. */
+const POSTHOG_NO_AUTOCAPTURE_ROOTS = ["/dashboard"] as const;
+const AUTOCAPTURE_EVENTS = new Set(["$autocapture", "$copy_autocapture", "$rageclick", "$dead_click"]);
 
 /** Known non-PII hero search chips (style / city metadata only). */
 export const POSTHOG_SAFE_SEARCH_CHIPS = [
@@ -106,7 +109,8 @@ export type PostHogInitConfig = {
   disable_session_recording: false;
   /** Anonymous visitors stay anonymous; identify() creates person profiles. */
   person_profiles: "identified_only";
-  session_recording: { maskAllInputs: true };
+  /** Page text stays readable; inputs and anything echoing them (`ph-mask`) do not. */
+  session_recording: { maskAllInputs: true; maskTextSelector: string };
   before_send: (
     event: PostHogCaptureResult | null
   ) => PostHogCaptureResult | null;
@@ -119,6 +123,7 @@ export type PostHogClient = {
   init: (key: string, config: PostHogInitConfig) => void;
   register: (props: Record<string, string>) => void;
   capture?: (event: string, properties?: Record<string, unknown>) => void;
+  captureException?: (error: unknown) => void;
   identify?: (distinctId: string) => void;
   reset?: () => void;
   stopSessionRecording?: () => void;
@@ -198,14 +203,13 @@ export function isPostHogCaptureHost(
 
 /**
  * True when an `$exception` event should be dropped for the given path.
- * Includes every {@link POSTHOG_EXCLUDED_ROOTS} root, auth conversion routes
- * (`/login`, `/signup`), plus `/api`.
+ * Includes every {@link POSTHOG_EXCLUDED_ROOTS} root plus `/api`. Payloads from
+ * everywhere else are scrubbed before they leave.
  */
 export function isPostHogExceptionExcludedPath(pathname: string): boolean {
   const path = normalizePostHogPath(pathname);
   return (
     matchesExcludedRoots(path, POSTHOG_EXCLUDED_ROOTS) ||
-    matchesExcludedRoots(path, POSTHOG_NO_SESSION_RECORDING_ROOTS) ||
     matchesExcludedRoots(path, POSTHOG_EXCEPTION_EXTRA_EXCLUDED_ROOTS)
   );
 }
@@ -432,11 +436,14 @@ export function posthogBeforeSend(
 
   const stamped = stampPostHogAppProperty(event);
 
-  if (stamped.event !== "$exception") {
+  if (stamped.event !== "$exception" && !AUTOCAPTURE_EVENTS.has(stamped.event)) {
     return stamped;
   }
 
   const pathname = resolveExceptionPathname(stamped.properties);
+  if (stamped.event !== "$exception") {
+    return matchesExcludedRoots(pathname, POSTHOG_NO_AUTOCAPTURE_ROOTS) ? null : stamped;
+  }
   if (isPostHogExceptionExcludedPath(pathname)) {
     return null;
   }
@@ -479,7 +486,7 @@ export function getPostHogInitConfig(
     capture_exceptions: true,
     disable_session_recording: false,
     person_profiles: "identified_only",
-    session_recording: { maskAllInputs: true },
+    session_recording: { maskAllInputs: true, maskTextSelector: ".ph-mask" },
     before_send: posthogBeforeSend,
   };
 }
@@ -498,8 +505,8 @@ export function shouldLoadPostHog(
 
 /**
  * Apply capture policy for the current route after PostHog is available.
- * - Fully excluded (`/admin`, dashboard, …): stop recording + opt out.
- * - Auth conversion (`/login`, `/signup`): opt in for events, recording off.
+ * - Fully excluded (`/admin`, `/request`, …): stop recording + opt out.
+ * - `/login`, `/signup`, `/dashboard`: opt in for events, recording off.
  * - Public routes: opt in and resume recording.
  *
  * Do not gate the public branch on `has_opted_out_capturing()` — the loading
@@ -575,6 +582,7 @@ export function ensurePostHogStub(
 
   const methods = [
     "capture",
+    "captureException",
     "register",
     "register_once",
     "unregister",
@@ -663,8 +671,27 @@ function getBrowserPostHog(
 }
 
 /**
- * Fail-open product event capture. Never throws; no-ops without a client.
- * Callers must pass zero-PII properties only.
+ * On a full page load a component's effect can run before PostHog is set up.
+ * Those events wait here instead of being lost.
+ */
+let waiting: { event: string; properties: Record<string, unknown> }[] = [];
+const MAX_WAITING = 20;
+
+export function flushWaitingPostHogEvents(client: PostHogClient): void {
+  const events = waiting;
+  waiting = [];
+  events.forEach(({ event, properties }) => client.capture?.(event, properties));
+}
+
+/** Errors React catches never reach window.onerror, so error pages report them here. */
+export function capturePostHogException(error: unknown): void {
+  if (typeof window === "undefined") return;
+  getBrowserPostHog()?.captureException?.(error);
+}
+
+/**
+ * Fail-open product event capture. Never throws; waits for a client that is
+ * still being set up. Callers must pass zero-PII properties only.
  */
 export function capturePostHogEvent(
   event: string,
@@ -673,11 +700,14 @@ export function capturePostHogEvent(
     ? (window as PostHogWindow)
     : (undefined as unknown as PostHogWindow)
 ): void {
+  if (!win) return;
+  const stamped = { ...POSTHOG_APP_PROPERTY, ...(properties ?? {}) };
   const client = getBrowserPostHog(win);
-  client?.capture?.(event, {
-    ...POSTHOG_APP_PROPERTY,
-    ...(properties ?? {}),
-  });
+  if (client) {
+    client.capture?.(event, stamped);
+  } else if (waiting.length < MAX_WAITING && !isPostHogExcludedPath(win.location?.pathname ?? "/")) {
+    waiting.push({ event, properties: stamped });
+  }
 }
 
 /**
@@ -775,20 +805,60 @@ export function captureBookingRequestStarted(
   );
 }
 
-export function captureBookingRequestSubmitted(
-  artist: { slug: string; id?: string },
+export type BookingEntryPoint =
+  | "book_button"
+  | "calendar_date"
+  | "pricing_card"
+  | "piece_sheet"
+  | "flexible_cta";
+export type BookingStepName = "idea" | "body" | "date" | "contact";
+
+type BookingEvents = {
+  booking_drawer_opened: { entry_point: BookingEntryPoint };
+  booking_step_completed: { step: BookingStepName };
+  booking_validation_error: { step: BookingStepName; field: string };
+  booking_drawer_closed: { last_step: BookingStepName; time_open_ms: number; submitted: boolean };
+  booking_request_submitted: { entry_point: BookingEntryPoint; is_flexible_date: boolean };
+};
+
+/** Booking funnel. Which step and field, never what was typed. */
+export function captureBookingEvent<E extends keyof BookingEvents>(
+  event: E,
+  properties: BookingEvents[E] & { artist_slug: string },
   win?: PostHogWindow
 ): void {
-  const slug = artist.slug?.trim();
-  if (!slug) return;
+  capturePostHogEvent(event, properties, win);
+}
+
+export const ONBOARDING_STEPS = {
+  1: "you",
+  2: "link",
+  3: "profile",
+  4: "portfolio",
+  5: "pricing",
+  6: "availability",
+} as const;
+export type OnboardingStepNumber = keyof typeof ONBOARDING_STEPS;
+
+export function captureOnboardingStep(
+  what: "viewed" | "completed",
+  step: OnboardingStepNumber,
+  extra?: { skipped: boolean },
+  win?: PostHogWindow
+): void {
   capturePostHogEvent(
-    "booking_request_submitted",
-    {
-      artist_slug: slug,
-      ...(artist.id?.trim() ? { artist_id: artist.id.trim() } : {}),
-    },
+    `artist_onboarding_step_${what}`,
+    { step_number: step, step_name: ONBOARDING_STEPS[step], ...extra },
     win
   );
+}
+
+export function captureArtistMilestone(
+  event: "artist_onboarding_completed" | "artist_first_piece_uploaded" | "artist_availability_set",
+  artistSlug: string,
+  win?: PostHogWindow
+): void {
+  capturePostHogEvent(event, { artist_slug: artistSlug }, win);
 }
 
 export function captureArtistSignupStarted(win?: PostHogWindow): void {

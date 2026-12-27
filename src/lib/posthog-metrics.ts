@@ -327,6 +327,8 @@ export function emitPageLoadMetric(
 ): void {
   const path = normalizePostHogPath(pathname);
   if (isPostHogExcludedPath(path)) return;
+  // One metric series per artist would swamp the rest.
+  if (/^\/(dashboard|onboarding)(\/|$)/.test(path)) return;
   if (path === "/auth" || path.startsWith("/auth/")) return;
 
   const payload = buildOtlpPayload([

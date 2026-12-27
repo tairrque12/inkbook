@@ -48,13 +48,30 @@ function Figure({
         ) : (
           <path fill="none" strokeWidth="1.1" d="M88 25c4-5 20-5 24 0M91 36c4 4 14 4 18 0" />
         )}
+        {/* A wide invisible edge round each zone, so a near miss still counts. */}
+        {onPick &&
+          zones.map(({ id, d, mirrored }) => (
+            <path
+              key={`near-${id}`}
+              d={d}
+              transform={mirrored ? "translate(200 0) scale(-1 1)" : undefined}
+              fill="none"
+              stroke="transparent"
+              strokeWidth="14"
+              pointerEvents="stroke"
+              aria-hidden
+              className="cursor-pointer"
+              onClick={() => onPick({ zone: id, view })}
+            />
+          ))}
         {zones.map(({ id, d, mirrored }) => {
           const on = value?.zone === id && value.view === view;
           const label = zoneLabel(id, view);
           const shape = {
             d,
             transform: mirrored ? "translate(200 0) scale(-1 1)" : undefined,
-            fill: on ? "rgb(var(--stencil))" : undefined,
+            fill: on ? (onPick ? "rgb(var(--sun))" : "rgb(var(--stencil))") : undefined,
+            strokeWidth: on && onPick ? 4 : undefined,
           };
           if (!onPick) return <path key={id} {...shape} />;
           return (
@@ -67,7 +84,7 @@ function Figure({
               aria-label={label}
               tabIndex={-1}
               onClick={() => onPick({ zone: id, view })}
-              className={`${on ? "" : "[@media(hover:hover)]:hover:fill-sun"} cursor-pointer transition-[fill] focus:outline-none focus-visible:stroke-[3]`}
+              className={`${on ? "" : "[@media(hover:hover)]:hover:fill-sun/50"} cursor-pointer transition-[fill] focus:outline-none focus-visible:stroke-[3]`}
             >
               <title>{label}</title>
             </path>
@@ -108,20 +125,20 @@ export function BodyMap({
         aria-labelledby={labelId}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        className="grid grid-cols-2 rounded-md border border-line bg-sheet px-2 pb-2 pt-3"
+        className="grid grid-cols-2 rounded-md border border-line bg-sheet px-1 pb-2 pt-3"
       >
         {(["front", "back"] as const).map((view) => (
           <div key={view} className="flex flex-col items-center">
-            <Figure view={view} value={value} onPick={onChange} className="h-[300px] w-auto sm:h-[360px]" />
+            <Figure view={view} value={value} onPick={onChange} className="h-auto w-full max-w-[190px] touch-manipulation" />
             <span className="mt-1 text-xs text-graphite">{view === "front" ? "Front" : "Back"}</span>
           </div>
         ))}
       </div>
       <p id={labelId} aria-live="polite" className="mt-2 min-h-7 text-lg text-graphite">
         {value ? (
-          <span className="font-semibold text-stencil">{zoneLabel(value.zone, value.view)}</span>
+          <span className="inline-block bg-ink px-2.5 py-1 font-semibold text-white">{zoneLabel(value.zone, value.view)}</span>
         ) : (
-          "Tap the spot, or pick an area"
+          "Tap the spot"
         )}
       </p>
     </div>

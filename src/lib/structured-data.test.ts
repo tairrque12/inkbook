@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ArtistProfile } from "./mock-artists";
 import { CANONICAL_ORIGIN } from "./seo";
 import {
+  buildDirectoryJsonLd,
   buildArtistProfileJsonLd,
   buildHomepageJsonLd,
   buildTattooBookingSoftwareJsonLd,
@@ -102,10 +103,23 @@ describe("buildArtistProfileJsonLd", () => {
       portfolio: [],
     }) as { "@graph": Record<string, unknown>[] };
 
-    expect(ld["@graph"]).toHaveLength(1);
+    // The artist, plus InkBook itself. No gallery.
+    expect(ld["@graph"].map((node) => node["@type"])).toEqual([ld["@graph"][0]["@type"], "SoftwareApplication", "Organization"]);
     expect(ld["@graph"][0].address).toBeUndefined();
     expect(ld["@graph"][0].description).toBeUndefined();
     expect(ld["@graph"][0].sameAs).toBeUndefined();
     expect(ld["@graph"][0].image).toBeUndefined();
+  });
+});
+
+describe("buildDirectoryJsonLd", () => {
+  it("lists each artist with their page", () => {
+    const ld = buildDirectoryJsonLd([
+      { slug: "ada", name: "Ada", location: "", styles: [], bio: "", thumbnail: null, portfolioCount: 1 },
+    ]) as { "@graph": Record<string, unknown>[] };
+    expect(ld["@graph"][0]).toMatchObject({
+      "@type": "ItemList",
+      itemListElement: [{ position: 1, name: "Ada", url: "https://www.ink-book.com/ada" }],
+    });
   });
 });

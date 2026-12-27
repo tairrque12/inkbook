@@ -37,7 +37,7 @@ export function LoginForm() {
       }
 
       if (!data.onboarding_complete) {
-        router.push(`/onboarding/${data.slug}/plan`);
+        router.push(`/onboarding/${data.slug}/profile`);
       } else {
         router.push(`/dashboard/${data.slug}`);
       }

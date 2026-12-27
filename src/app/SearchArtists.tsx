@@ -8,17 +8,8 @@ import {
   POSTHOG_SAFE_SEARCH_CHIPS,
   captureArtistSearchFiltered,
 } from "@/lib/posthog";
+import type { DirectoryArtist } from "@/lib/directory";
 import { SearchIcon } from "./icons";
-
-export interface DirectoryArtist {
-  slug: string;
-  name: string;
-  location: string;
-  styles: string[];
-  bio: string;
-  thumbnail?: string | null;
-  portfolioCount?: number;
-}
 
 const HERO_CHIPS = POSTHOG_SAFE_SEARCH_CHIPS;
 
@@ -44,18 +35,22 @@ function artistMonogram(name: string): string {
 export function SearchArtists({
   showHeading = true,
   variant = "directory",
+  artists,
 }: {
   showHeading?: boolean;
+  /** Already loaded on the server; without it the list is fetched. */
+  artists?: DirectoryArtist[];
   /** `hero` = inline search + chips for Option C homepage. */
   variant?: "directory" | "hero";
 }) {
   const [query, setQuery] = useState("");
-  const [all, setAll] = useState<DirectoryArtist[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [all, setAll] = useState<DirectoryArtist[]>(artists ?? []);
+  const [loading, setLoading] = useState(!artists);
   const inputRef = useRef<HTMLInputElement>(null);
   const isHero = variant === "hero";
 
   useEffect(() => {
+    if (artists) return;
     fetch("/api/artists")
       .then((r) => r.json())
       .then((data: unknown) => {
@@ -65,7 +60,7 @@ export function SearchArtists({
       })
       .catch(() => setAll([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [artists]);
 
   const results = query.trim()
     ? all.filter((a) => {

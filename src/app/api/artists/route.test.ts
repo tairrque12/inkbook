@@ -60,19 +60,10 @@ describe("GET /api/artists", () => {
         thumbnail: "/portfolio/MiguelTat1.JPEG",
         portfolioCount: 2,
       },
-      {
-        slug: "no-photos",
-        name: "No Photos",
-        location: "indio, ca",
-        styles: ["Fine Line"],
-        bio: "",
-        thumbnail: null,
-        portfolioCount: 0,
-      },
     ]);
   });
 
-  it("merges DB artists (with portfolio) and skips mock duplicates by slug", async () => {
+  it("merges DB artists (with portfolio) skips mock duplicates and leaves out artists with no work", async () => {
     process.env.SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
 
@@ -118,24 +109,6 @@ describe("GET /api/artists", () => {
         bio: "From DB",
         thumbnail: "https://cdn.example/db.jpg",
         portfolioCount: 1,
-      },
-      {
-        slug: "juan",
-        name: "Juan",
-        location: "bordeaux",
-        styles: ["Traditional"],
-        bio: "",
-        thumbnail: null,
-        portfolioCount: 0,
-      },
-      {
-        slug: "no-photos",
-        name: "No Photos",
-        location: "indio, ca",
-        styles: ["Fine Line"],
-        bio: "",
-        thumbnail: null,
-        portfolioCount: 0,
       },
     ]);
   });

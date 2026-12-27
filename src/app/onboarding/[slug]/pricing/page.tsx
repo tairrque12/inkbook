@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PricingForm } from "./PricingForm";
+import { StepSeen } from "@/app/onboarding/StepSeen";
 import { Wordmark } from "@/app/SiteChrome";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default async function PricingPage({
 
       <div className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-lg">
-          <p className="text-xs text-graphite mb-4">Step 5 of 6</p>
+          <StepSeen step={5} />
           <h1 className="font-display text-[60px] font-semibold leading-[0.92] text-ink mb-2">
             Set your pricing.
           </h1>
