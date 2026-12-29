@@ -166,4 +166,28 @@ Follow these on every screen, component, and form. This project's approved brand
 - No staged stock photos, cluttered card grids, pop-ups before the reader has read anything, or animations that make people wait.
 - Never invent stats, reviews, partners, awards, or testimonials.
 
-Sources: @gkurttech "How to unslop your UI" parts 1-5; emilkowalski/skills; jakubkrehel/skills; @tobiadonadon_.
+### Design inspiration library
+
+When you need a reference, browse the matching gallery. References never override the rules above or this project's approved design.
+
+- **Visual design:** [Inspora](https://www.inspora.design/)
+- **Creative inspiration:** [Cosmos](https://www.cosmos.so/)
+- **UI components:** [Ingot UI](https://ingotui.com/)
+- **Minimal websites:** [Siiimple](https://siiimple.com/)
+- **Error pages:** [404s](https://404s.design/)
+- **Design assets:** [Craftwork](https://craftwork.design/)
+- **Social post design:** [posts.design](https://posts.design/)
+- **Mobile websites:** [loadmo.re](https://loadmo.re/)
+- **DESIGN.md files for AI agents:** [Refero Styles](https://styles.refero.design/)
+- **Exceptional designs:** [Recent](https://recent.design/)
+- **UI animation:** [60fps](https://60fps.design/)
+- **Hero sections:** [Supahero](https://supahero.io/)
+- **Navbars:** [Navbar Gallery](https://www.navbar.gallery/)
+- **Ecommerce websites:** [Fold by Fold](https://www.foldbyfold.co/)
+- **CTA designs:** [CTA.gallery](https://www.cta.gallery/)
+- **Logos:** [LogoBook](https://logobook.com/)
+- **Dashboards and user flows:** [Page Flows](https://pageflows.com/)
+- **Design systems:** [The Component Gallery](https://component.gallery/)
+- **Real-world UI patterns:** [Mobbin](https://mobbin.com/)
+
+Sources: @gkurttech "How to unslop your UI" parts 1-5; emilkowalski/skills; jakubkrehel/skills; @tobiadonadon_. Inspiration library from @Abmankendrick.
