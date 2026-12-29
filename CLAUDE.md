@@ -1,3 +1,9 @@
+@DESIGN.md
+
+## Design rules
+
+Coding agents must read `DESIGN.md` before implementing any frontend change. That file records this site's approved design and the shared design rules. Approved brand choices in `DESIGN.md` take precedence when they conflict with a shared rule.
+
 ## Skill routing
 
 When the user's request matches an available skill, invoke it via the Skill tool. When in doubt, invoke the skill.
